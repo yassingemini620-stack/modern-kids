@@ -12,7 +12,7 @@ PAGES.items = async function (view) {
       ${can('inventory.move') ? '<button class="btn ghost" id="voucher">إذن صرف</button>' : ''}
     </div>
   </div>
-  <div class="search"><input class="inp" id="q" placeholder="ابحث بالكود أو الاسم أو اللون" value="${esc(q)}"></div>
+  ${searchInput('q', 'ابحث بالكود أو الاسم أو اللون أو الباركود', q)}
   ${rows.length ? `<div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>الكود</th><th>الصنف</th><th>اللون</th><th>المخزون</th>${showCost ? '<th>التكلفة</th>' : ''}<th>سعر الجملة</th><th></th></tr>
     ${rows.map(i => `<tr>
@@ -35,8 +35,7 @@ PAGES.items = async function (view) {
       فاللون يبقى نسخة من نفس التصميم. الأصناف فاضية لحد ما تبعتلي قايمتها.</p>
     ${can('items.create') ? '<button class="btn" id="add2">إضافة صنف</button>' : ''}
   </div>`}`;
-  const inp = document.getElementById('q');
-  if (inp) { let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.app._q_items = inp.value.trim(); route(); }, 350); }; }
+  onSearch('q', v => { S.app._q_items = v; return PAGES.items(view); });
   const addBtn = document.getElementById('add') || document.getElementById('add2');
   if (addBtn) addBtn.onclick = () => itemForm(null);
   const vb = document.getElementById('voucher');
@@ -165,8 +164,10 @@ PAGES.inventory = (view, id) => (id === 'new' ? stockVoucher(view) : inventoryLi
 
 async function inventoryList(view) {
   const f = S.app._invFilter || '';
-  let path = 'v_stock_moves_list?select=*&order=moved_at.desc&limit=300';
+  const q = S.app._q_inv || '';
+  let path = 'v_stock_moves_list?select=*&order=moved_at.desc&limit=' + LIST_LIMIT;
   if (f) path += '&kind=eq.' + f;
+  if (q) path += `&or=(item_code.ilike.*${enc(q)}*,item_name.ilike.*${enc(q)}*,colour.ilike.*${enc(q)}*,note.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*)`;
   const rows = await sel(path);
   const labels = { in: 'وارد', out: 'منصرف', return: 'مرتجع', defect: 'ديفو', breakage: 'كسر', adjust: 'تسوية' };
   const cls = { in: 'g', out: 'b', return: 'o', defect: 'r', breakage: 'r', adjust: 'm' };
@@ -175,6 +176,7 @@ async function inventoryList(view) {
     <div class="sp">${can('inventory.move') ? '<a class="btn" href="#/inventory/new">+ إذن صرف</a>' : ''}</div>
   </div>
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-mv">طباعة الحركة</button></div>
+  ${searchInput('q', 'ابحث بكود الصنف أو اسمه أو اللون أو الملاحظة', q)}
   <div class="row" style="margin-bottom:10px">
     <button class="btn sm ${!f ? '' : 'ghost'}" data-f="">الكل</button>
     ${Object.entries(labels).map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
@@ -188,6 +190,7 @@ async function inventoryList(view) {
       <td class="n">${nf(r.qty, 0)}</td>
       <td class="tiny muted">${esc(r.note || '')}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا حركات بعد</div></td></tr>'}
   </table></div></div>`;
+  onSearch('q', v => { S.app._q_inv = v; return inventoryList(view); });
   const pm = document.getElementById('pr-mv');
   if (pm) pm.onclick = () => printDocs([docHTML({
     title: 'حركة المخزن' + (f ? ' — ' + (labels[f] || '') : ''),
@@ -280,8 +283,12 @@ PAGES.orders = (view, id) => (id === 'new' ? orderForm(view, null) : (id ? order
 
 async function ordersList(view) {
   const q = S.app._q_orders || '';
-  let path = 'v_orders_list?select=*&order=order_no.desc&limit=400';
-  if (q) path += `&or=(customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,order_no.eq.${enc(q)})`;
+  let path = 'v_orders_list?select=*&order=order_no.desc&limit=' + LIST_LIMIT;
+  if (q) {
+    let ors = `customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,status.ilike.*${enc(q)}*`;
+    if (/^[0-9]+$/.test(q)) ors += `,order_no.eq.${enc(q)}`;
+    path += '&or=(' + ors + ')';
+  }
   const rows = await sel(path);
   const totalRem = (rows || []).reduce((a, r) => a + Number(r.remaining || 0), 0);
   view.innerHTML = `
@@ -289,7 +296,7 @@ async function ordersList(view) {
     <div class="sp">${can('orders.create') ? '<a class="btn" href="#/orders/new">+ طلب</a>' : ''}</div>
   </div>
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-ord">طباعة الطلبات</button></div>
-  <div class="search"><input class="inp" id="q" placeholder="ابحث بالاسم أو المحل أو رقم الطلب" value="${esc(q)}"></div>
+  ${searchInput('q', 'ابحث برقم الطلب أو الاسم أو المحل أو التليفون أو الحالة', q)}
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>العربون</th><th>المتبقي</th><th>الحالة</th><th>التاريخ</th></tr>
     ${(rows || []).map(r => `<tr>
@@ -300,8 +307,7 @@ async function ordersList(view) {
       <td class="tiny">${fmtDate(r.order_date)}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">لا طلبات</div></td></tr>'}
   </table></div></div>
   <div class="tiny muted">إجمالي المتبقي على الطلبات: <b>${money(totalRem)}</b></div>`;
-  const inp = document.getElementById('q');
-  let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.app._q_orders = inp.value.trim(); route(); }, 350); };
+  onSearch('q', v => { S.app._q_orders = v; return ordersList(view); });
   const po = document.getElementById('pr-ord');
   if (po) po.onclick = () => printDocs([docHTML({
     title: 'الطلبات', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
