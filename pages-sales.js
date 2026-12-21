@@ -172,7 +172,7 @@ async function invoiceEditor(view, kind) {
         <div id="cust-results" style="display:none;margin-top:6px"></div>
         <div id="cust-selected" style="margin-top:6px"></div>
       </div>
-      <div class="field"><label>التاريخ</label><input type="date" class="inp" id="inv-date" value="${st.invoice_date}"></div>
+      <div class="field"><label>التاريخ</label><input type="text" class="inp" id="inv-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(st.invoice_date)}"></div>
     </div>
     <div class="grid g2">
       <div class="field"><label>المندوب</label><input class="inp" id="inv-sales" value="${esc(S.staff.name)}"></div>
@@ -256,7 +256,7 @@ async function invoiceEditor(view, kind) {
   });
   document.getElementById('add-line').onclick = () => { st.lines.push({ item_code: '', item_desc: '', colour: '', qty: 1, price: 0, discount_pct: 0, discount_value: 0 }); drawLines(); };
   ['t-disc', 't-paid', 't-paytype'].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = recalc; });
-  document.getElementById('inv-date').onchange = e => st.invoice_date = e.target.value;
+  document.getElementById('inv-date').oninput = e => { const d = dISO(e.target.value); if (d) st.invoice_date = d; };
 
   const cs = document.getElementById('cust-search');
   const resBox = document.getElementById('cust-results');
@@ -386,6 +386,14 @@ async function invoiceEditor(view, kind) {
     } catch (e) { err(e); btn.disabled = false; btn.textContent = 'حفظ'; }
   };
   drawLines();
+
+  const _q = (S.route && S.route.query) || {};
+  if (_q.cust) {
+    try {
+      const cu = (await sel('v_customer_balances', 'select=*&id=eq.' + enc(_q.cust)))[0];
+      if (cu) pick(cu);
+    } catch (e) { }
+  }
 }
 
 /* ---------------- invoice view ---------------- */
@@ -530,8 +538,8 @@ async function paymentForm(view) {
         <select class="inp" id="p-method"><option value="cash">نقدي</option><option value="cheque">شيك</option><option value="transfer">تحويل</option></select></div>
     </div>
     <div class="grid g2">
-      <div class="field"><label>تاريخ التحصيل</label><input type="date" class="inp" id="p-date" value="${todayISO()}"></div>
-      <div class="field" id="p-due-wrap"><label>تاريخ استحقاق الشيك</label><input type="date" class="inp" id="p-due"></div>
+      <div class="field"><label>تاريخ التحصيل</label><input type="text" class="inp" id="p-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
+      <div class="field" id="p-due-wrap"><label>تاريخ استحقاق الشيك</label><input type="text" class="inp" id="p-due" inputmode="numeric" placeholder="يوم/شهر/سنة"></div>
     </div>
     <div class="grid g2" id="p-cheque-wrap">
       <div class="field"><label>رقم الشيك</label><input class="inp" id="p-cno"></div>
@@ -565,8 +573,8 @@ async function paymentForm(view) {
       await rpc('api_save_payment', {
         p: {
           customer_id: c.id, amount: amt, method: method.value,
-          pay_date: document.getElementById('p-date').value,
-          due_date: document.getElementById('p-due').value,
+          pay_date: dISO(document.getElementById('p-date').value) || todayISO(),
+          due_date: dISO(document.getElementById('p-due').value) || null,
           cheque_no: document.getElementById('p-cno').value,
           cheque_bank: document.getElementById('p-bank').value,
           note: document.getElementById('p-note').value
