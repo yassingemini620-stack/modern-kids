@@ -34,7 +34,9 @@ PAGES.prepare = async function (view) {
     <div class="row"><button class="btn" id="prep-save">حجز</button>
       <button class="btn ghost" id="prep-clear">مسح</button></div>
   </div>
-  <div class="card"><h3>حجوزات قائمة</h3><div id="preps"><div class="empty">…</div></div></div>`;
+  <div class="card"><h3>حجوزات قائمة</h3>
+    ${searchInput('qprep', 'ابحث باسم العميل أو كود الموديل', S.app._q_prep || '')}
+    <div id="preps"><div class="empty">…</div></div></div>`;
 
   const tb = view.querySelector('#pl tbody');
   const draw = () => {
@@ -132,17 +134,22 @@ PAGES.prepare = async function (view) {
   const _q = (S.route && S.route.query) || {};
   if (_q.cust) { const cu = custs.find(x => x.id === _q.cust); if (cu) document.getElementById('prep-cust').value = cu.name; }
 
-  const preps = await rpc('api_prepare_list');
-  const box = document.getElementById('preps');
-  box.innerHTML = (preps || []).length ? `<div class="tbl-wrap"><table class="tbl">
-    <tr><th>العميل</th><th>الأصناف</th><th>القطع</th><th>الوقت</th><th></th></tr>
-    ${preps.map(p => `<tr><td>${esc(p.customer_name || p.note || '—')}</td><td class="tiny">${esc(p.codes || '')}</td>
-      <td class="n">${nf(p.qty, 0)}</td><td class="tiny">${fmtDate(p.at)}</td>
-      <td><button class="btn sm ghost" data-rel="${p.ref_id}">فك الحجز</button></td></tr>`).join('')}
-  </table></div>` : '<div class="empty">لا حجوزات</div>';
-  box.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => confirmBox('فك الحجز', 'ترجع الكميات للمتاح؟', async () => {
-    try { await rpc('api_prepare_release', { p_ref: b.dataset.rel }); ok('تم فك الحجز'); route(); } catch (e) { err(e); }
-  }, 'فك'));
+  const drawPreps = async () => {
+    const box = document.getElementById('preps');
+    if (!box) return;
+    const preps = await rpc('api_prepare_list', { p_q: S.app._q_prep || null });
+    box.innerHTML = (preps || []).length ? `<div class="tbl-wrap"><table class="tbl">
+      <tr><th>العميل</th><th>الأصناف</th><th>القطع</th><th>الوقت</th><th></th></tr>
+      ${preps.map(p => `<tr><td>${esc(p.customer_name || p.note || '—')}</td><td class="tiny">${esc(p.codes || '')}</td>
+        <td class="n">${nf(p.qty, 0)}</td><td class="tiny">${fmtDate(p.at)}</td>
+        <td><button class="btn sm ghost" data-rel="${p.ref_id}">فك الحجز</button></td></tr>`).join('')}
+    </table></div>` : '<div class="empty">لا حجوزات</div>';
+    box.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => confirmBox('فك الحجز', 'ترجع الكميات للمتاح؟', async () => {
+      try { await rpc('api_prepare_release', { p_ref: b.dataset.rel }); ok('تم فك الحجز'); route(); } catch (e) { err(e); }
+    }, 'فك'));
+  };
+  onSearch('qprep', v => { S.app._q_prep = v; return drawPreps(); });
+  await drawPreps();
   draw();
 };
 
