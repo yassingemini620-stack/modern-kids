@@ -216,7 +216,7 @@ async function stockVoucher(view) {
         <option value="out">منصرف</option><option value="in">وارد</option><option value="return">مرتجع</option></select></div>
       <div class="field"><label>التاريخ</label><input type="text" class="inp" id="v-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
     </div>
-    <div class="field"><label>الجهة / العميل</label><input class="inp" id="v-party" placeholder="اسم العميل أو المورد"></div>
+    ${customerPickerHTML('vck', 'الجهة / العميل')}
     <div class="tbl-wrap"><table class="lines" id="vl"><thead>
       <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%">الكمية</th><th style="width:14%">التقسيم</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
@@ -246,6 +246,8 @@ async function stockVoucher(view) {
     lines[+tr.dataset.i].grade = e.target.value;
   });
   tb.addEventListener('click', e => { const d = e.target.dataset.del; if (d != null) { lines.splice(+d, 1); if (!lines.length) lines.push({ code: '', name: '', qty: 1, grade: 'سري' }); draw(); } });
+  const vpick = bindCustomerPicker({ prefix: 'vck' });
+  const party = () => (vpick.current() ? vpick.current().name : '');
   document.getElementById('v-add').onclick = () => { lines.push({ code: '', name: '', qty: 1, grade: 'سري' }); draw(); };
   document.getElementById('v-save').onclick = async () => {
     const use = lines.filter(l => (l.code || l.name) && Number(l.qty) > 0);
@@ -259,12 +261,12 @@ async function stockVoucher(view) {
         if (!it) { bad('الكود ' + l.code + ' غير موجود في الأصناف'); btn.disabled = false; return; }
         await rpc('api_stock_move', {
           p: { item_id: it.id, kind, qty: Number(l.qty), grade: l.grade, ref_type: 'voucher',
-               note: document.getElementById('v-party').value, moved_at: date + 'T' + new Date().toTimeString().slice(0, 8) }
+               note: party(), moved_at: date + 'T' + new Date().toTimeString().slice(0, 8) }
         });
       }
       const html = voucherHTML({
         title: kind === 'in' ? 'إذن وارد' : kind === 'return' ? 'إذن مرتجع' : 'إذن صرف',
-        number: '', party: document.getElementById('v-party').value, date,
+        number: '', party: party(), date,
         kindLabel: kind === 'in' ? 'وارد' : kind === 'return' ? 'مرتجع' : 'منصرف',
         staff: S.staff.name,
         lines: use.map(l => ({ item_code: l.code, item_desc: l.name, grade: l.grade, qty: l.qty }))
@@ -378,8 +380,7 @@ async function orderForm(view, order) {
     <div class="sp"><a class="btn ghost" href="#/orders">رجوع</a></div>
   </div>
   <div class="card">
-    <div class="field"><label>العميل</label><input class="inp" id="o-cust" list="oc-list" value="${esc(order ? order.customer_name || '' : '')}">
-      <datalist id="oc-list">${custs.map(c => `<option value="${esc(c.name)}">${esc(c.shop_name || '')} ${esc(c.phone || '')}</option>`).join('')}</datalist></div>
+    ${customerPickerHTML('ock', 'العميل')}
     <div class="grid g3">
       <div class="field"><label>المحل</label><input class="inp" id="o-shop" value="${esc(order ? order.shop_name || '' : '')}"></div>
       <div class="field"><label>التليفون</label><input class="inp" id="o-phone" value="${esc(order ? order.phone || '' : '')}"></div>
@@ -427,10 +428,19 @@ async function orderForm(view, order) {
   });
   tb.addEventListener('click', e => { const d = e.target.dataset.del; if (d != null) { lines.splice(+d, 1); if (!lines.length) lines.push({ code: '', name: '', qty: 1, price: 0 }); draw(); } });
   document.getElementById('o-add').onclick = () => { lines.push({ code: '', name: '', qty: 1, price: 0 }); draw(); };
+  const opick = bindCustomerPicker({ prefix: 'ock', onPick: c => {
+    const shop = document.getElementById('o-shop'), ph = document.getElementById('o-phone'), ad = document.getElementById('o-addr');
+    if (shop && !shop.value) shop.value = c.shop_name || '';
+    if (ph && !ph.value) ph.value = c.phone || '';
+    if (ad && !ad.value) ad.value = c.address || '';
+  } });
+  if (order && order.customer_name) {
+    try { const r0 = await sel('v_customer_balances', 'select=*&id=eq.' + enc(order.customer_id)); if (r0[0]) opick.pick(r0[0]); } catch (e) { }
+  }
   document.getElementById('o-dep').oninput = calc;
   document.getElementById('o-save').onclick = async () => {
-    const name = document.getElementById('o-cust').value.trim();
-    const c = custs.find(x => x.name === name);
+    const c = opick.current();
+    const name = c ? c.name : '';
     const tot = calc();
     try {
       const r = await rpc('api_save_order', {
