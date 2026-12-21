@@ -156,6 +156,7 @@ async function inventoryList(view) {
   <div class="page-title">المخزن
     <div class="sp">${can('inventory.move') ? '<a class="btn" href="#/inventory/new">+ إذن صرف</a>' : ''}</div>
   </div>
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-mv">طباعة الحركة</button></div>
   <div class="row" style="margin-bottom:10px">
     <button class="btn sm ${!f ? '' : 'ghost'}" data-f="">الكل</button>
     ${Object.entries(labels).map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
@@ -169,6 +170,15 @@ async function inventoryList(view) {
       <td class="n">${nf(r.qty, 0)}</td>
       <td class="tiny muted">${esc(r.note || '')}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا حركات بعد</div></td></tr>'}
   </table></div></div>`;
+  const pm = document.getElementById('pr-mv');
+  if (pm) pm.onclick = () => printDocs([docHTML({
+    title: 'حركة المخزن' + (f ? ' — ' + (labels[f] || '') : ''),
+    subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
+    head: ['التاريخ', 'الكود', 'الصنف', 'الحركة', 'الكمية'],
+    align: ['', '', 'd', '', 'n'],
+    rows: (rows || []).map(r => [fmtDate(r.moved_at), esc(r.item_code || ''), esc(r.item_name || ''),
+      labels[r.kind] || r.kind, nf(r.qty, 0)])
+  })]);
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.app._invFilter = b.dataset.f; route(); });
 }
 
@@ -260,6 +270,7 @@ async function ordersList(view) {
   <div class="page-title">الطلبات
     <div class="sp">${can('orders.create') ? '<a class="btn" href="#/orders/new">+ طلب</a>' : ''}</div>
   </div>
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-ord">طباعة الطلبات</button></div>
   <div class="search"><input class="inp" id="q" placeholder="ابحث بالاسم أو المحل أو رقم الطلب" value="${esc(q)}"></div>
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>العربون</th><th>المتبقي</th><th>الحالة</th><th>التاريخ</th></tr>
@@ -273,6 +284,17 @@ async function ordersList(view) {
   <div class="tiny muted">إجمالي المتبقي على الطلبات: <b>${money(totalRem)}</b></div>`;
   const inp = document.getElementById('q');
   let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.app._q_orders = inp.value.trim(); route(); }, 350); };
+  const po = document.getElementById('pr-ord');
+  if (po) po.onclick = () => printDocs([docHTML({
+    title: 'الطلبات', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
+    head: ['رقم', 'العميل', 'المحل', 'الإجمالي', 'العربون', 'المتبقي', 'الحالة', 'التاريخ'],
+    align: ['', 'd', 'd', 'n', 'n', 'n', '', ''],
+    rows: (rows || []).map(r => [esc(r.order_no || ''), esc(r.customer_name || ''), esc(r.shop_name || ''),
+      money(r.total), money(r.deposit), money(r.remaining), esc(r.status || ''), fmtDate(r.order_date)]),
+    foot: ['', 'الإجمالي', '', money((rows || []).reduce((a, r) => a + Number(r.total || 0), 0)),
+      money((rows || []).reduce((a, r) => a + Number(r.deposit || 0), 0)),
+      money((rows || []).reduce((a, r) => a + Number(r.remaining || 0), 0)), '', '']
+  })]);
 }
 
 async function orderView(view, id) {
