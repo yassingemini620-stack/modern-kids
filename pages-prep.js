@@ -35,7 +35,7 @@ PAGES.prepare = async function (view) {
       <button class="btn ghost" id="prep-clear">مسح</button></div>
   </div>
   <div class="card"><h3>حجوزات قائمة</h3>
-    ${searchInput('qprep', 'ابحث باسم العميل أو كود الموديل', S.app._q_prep || '')}
+    ${taHTML('ta-prep', 'ta-prep-res', 'ابحث باسم العميل أو كود الموديل', S.app._q_prep || '')}
     <div id="preps"><div class="empty">…</div></div></div>`;
 
   const tb = view.querySelector('#pl tbody');
@@ -148,7 +148,8 @@ PAGES.prepare = async function (view) {
       try { await rpc('api_prepare_release', { p_ref: b.dataset.rel }); ok('تم فك الحجز'); route(); } catch (e) { err(e); }
     }, 'فك'));
   };
-  onSearch('qprep', v => { S.app._q_prep = v; return drawPreps(); });
+  window.__prepDraw = drawPreps;
+  bindTA(Object.assign({}, TA.prep));
   await drawPreps();
   draw();
 };
