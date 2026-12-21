@@ -77,10 +77,11 @@ function wordsAr(num) {
   if (thousands) parts.push(scaleWords(thousands, 'ألف', 'ألفان', 'آلاف', 'ألف'));
   if (rest) parts.push(threeWords(rest).join(' و'));
   const frac = Math.round((Math.abs(Number(num) || 0) - n) * 100);
-  let s = parts.length ? parts.join(' و') : 'صفر';
-  s = 'فقط ' + s;
+  let s = 'فقط ' + (parts.length ? parts.join(' و') : '');
+  if (!parts.length) s = frac ? 'فقط' : 'فقط صفر';
+  s += ' جنيهاً';
   if (frac) s += ' و' + threeWords(frac).join(' و') + ' قرشاً';
-  return s + ' جنيهاً لاغير';
+  return s + ' لاغير';
 }
 
 function pkHead() {
