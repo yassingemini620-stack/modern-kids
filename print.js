@@ -1,0 +1,205 @@
+/* ===== Modern Kids — printing (invoice copies + issue vouchers) ===== */
+const PRINT_CSS = `
+.pk{background:#fff;color:#111;font-family:"Segoe UI",Tahoma,Arial,sans-serif;direction:rtl;padding:6mm 4mm;position:relative}
+.pk *{box-sizing:border-box}
+.pk-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2mm}
+.pk-head img{height:22mm}
+.pk-brand{font-size:19pt;font-weight:700;letter-spacing:.5px;color:#1b1b1b}
+.pk-title{text-align:center;font-size:14pt;font-weight:700;margin:1mm 0 2mm}
+.pk-title b{font-size:15pt}
+.pk-meta{width:100%;border:1px solid #333;border-collapse:collapse;margin-bottom:2.5mm;font-size:9.5pt}
+.pk-meta td{padding:1.4mm 2mm;vertical-align:top;border:0}
+.pk-meta td.r{text-align:right;width:42%}
+.pk-meta td.c{text-align:center;width:33%}
+.pk-meta td.l{text-align:left;width:25%}
+.pk-meta b{font-weight:700}
+.pk-tbl{width:100%;border-collapse:collapse;font-size:9pt}
+.pk-tbl th,.pk-tbl td{border:1px solid #333;padding:1.5mm 1.5mm;text-align:center;vertical-align:middle}
+.pk-tbl th{background:#f2f2f2;font-size:8.6pt;font-weight:700}
+.pk-tbl td.desc{text-align:right;font-size:9pt}
+.pk-tbl td.cod{font-family:monospace;font-size:8.4pt;direction:ltr}
+.pk-tbl td.n{font-variant-numeric:tabular-nums}
+.pk-tbl tr.sum td{font-weight:700;background:#fafafa}
+.pk-qty{text-align:right;font-size:9.5pt;font-weight:700;margin:1.5mm 0 1mm}
+.pk-words{text-align:center;font-size:10pt;font-weight:700;margin:2mm 0 3mm}
+.pk-bal{border-top:1px dashed #666;margin-top:2mm;padding-top:2mm;font-size:10pt}
+.pk-bal .r{display:flex;justify-content:space-between;padding:1mm 0;border-bottom:1px dotted #bbb}
+.pk-bal .r span:first-child{font-weight:700}
+.pk-bal .r span:last-child{font-variant-numeric:tabular-nums;direction:ltr}
+.pk-bal .r.big{font-size:11pt;font-weight:800;border-bottom:1px solid #333}
+.pk-sum{width:100%;border-collapse:collapse;margin-top:2mm;font-size:9.5pt}
+.pk-sum td{border:1px solid #333;padding:1.5mm 2mm;text-align:center}
+.pk-sum td b{font-variant-numeric:tabular-nums}
+.pk-sign{display:flex;justify-content:space-between;margin-top:12mm;font-size:10pt}
+.pk-sign div{width:45%;border-top:1px dotted #333;padding-top:1.5mm;text-align:center}
+.pk-foot{position:absolute;bottom:4mm;right:4mm;left:4mm;display:flex;justify-content:space-between;
+  font-size:8pt;color:#333;border-top:1px solid #ddd;padding-top:1.5mm}
+.pk-vt{width:100%;border-collapse:collapse;font-size:9.5pt;margin-top:2mm}
+.pk-vt th,.pk-vt td{border:1px solid #333;padding:1.5mm;text-align:center}
+.pk-vt th{background:#f2f2f2}
+.pk-vt td.desc{text-align:right}
+.pk-page{page-break-after:always}
+.pk-page:last-child{page-break-after:auto}
+`;
+
+const ONES = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة'];
+const TENS = ['', 'عشرة', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+const TEENS = ['عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+const HUNDS = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+
+function threeWords(n) {
+  const w = [];
+  const h = Math.floor(n / 100), r = n % 100;
+  if (h) w.push(HUNDS[h]);
+  if (r >= 10 && r < 20) w.push(TEENS[r - 10]);
+  else {
+    const t = Math.floor(r / 10), o = r % 10;
+    if (o) w.push(ONES[o]);
+    if (t) w.push(TENS[t]);
+  }
+  return w;
+}
+function scaleWords(n, one, two, few, many) {
+  if (n === 0) return [];
+  if (n === 1) return [one];
+  if (n === 2) return [two];
+  const w = threeWords(n);
+  w.push(n >= 3 && n <= 10 ? few : many);
+  return w;
+}
+function wordsAr(num) {
+  let n = Math.floor(Math.abs(Number(num) || 0));
+  const parts = [];
+  const millions = Math.floor(n / 1000000);
+  const thousands = Math.floor((n % 1000000) / 1000);
+  const rest = n % 1000;
+  if (millions) parts.push(...scaleWords(millions, 'مليون', 'مليونان', 'ملايين', 'مليون'));
+  if (thousands) parts.push(...scaleWords(thousands, 'ألف', 'ألفان', 'آلاف', 'ألف'));
+  if (rest) parts.push(...threeWords(rest));
+  const frac = Math.round((Math.abs(Number(num) || 0) - n) * 100);
+  let s = parts.length ? parts.join(' و') : 'صفر';
+  s = 'فقط ' + s;
+  if (frac) s += ' و' + threeWords(frac).join(' و') + ' قرشاً';
+  return s + ' جنيهاً لاغير';
+}
+
+function pkHead() {
+  return `<div class="pk-head"><img src="assets/logo.png" alt=""><div class="pk-brand">Modern Kids</div></div>`;
+}
+function pkFoot(page, total) {
+  const now = new Date();
+  const time = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  const d = todayISO().split('-');
+  return `<div class="pk-foot"><span>صفحة ${page} / ${total}</span><span>Modern Kids System</span>
+    <span>الساعة : ${time} &nbsp; تاريخ الطباعة ${d[2]}/${d[1]}/${d[0]}</span></div>`;
+}
+
+/* invoice: kind 'owner' (with balance) or 'customer' (no balance) */
+function invoiceHTML(inv, lines, cust, o) {
+  o = o || {};
+  const isOwner = o.copy === 'owner';
+  const title = isOwner ? 'إذن استلام رقم :' : 'فاتورة رقم :';
+  const qty = lines.reduce((a, l) => a + Number(l.qty || 0), 0);
+  const sub = Number(inv.subtotal || 0);
+  const disc = Number(inv.discount || 0);
+  const tax = Number(inv.tax || 0);
+  const total = Number(inv.total || 0);
+  const rows = lines.map(l => {
+    const price = Number(l.price || 0);
+    const dp = Number(l.discount_pct || 0), dv = Number(l.discount_value || 0);
+    const after = price * (1 - dp / 100) - (l.qty ? dv / l.qty : 0);
+    if (isOwner) {
+      return `<tr>
+        <td class="cod">${esc(l.item_code || '')}</td>
+        <td class="desc">${esc(l.item_desc || '')}${l.colour ? ' — ' + esc(l.colour) : ''}</td>
+        <td class="n">${nf(l.qty, 0)}</td>
+        <td class="n">${nf(price)}</td>
+        <td class="n">${nf(dv)}</td>
+        <td class="n">${nf(dp, 0)}</td>
+        <td class="n">${nf(after)}</td>
+        <td class="n">${nf(l.line_total)}</td></tr>`;
+    }
+    return `<tr>
+      <td class="cod">${esc(l.item_code || '')}</td>
+      <td class="desc">${esc(l.item_desc || '')}${l.colour ? ' — ' + esc(l.colour) : ''}</td>
+      <td class="n">${nf(l.qty, 0)}</td>
+      <td class="n">${nf(price)}</td>
+      <td class="n">${nf(l.line_total)}</td></tr>`;
+  }).join('');
+
+  const head = isOwner
+    ? `<tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر قبل الخصم</th><th>الخصم</th><th>%</th><th>السعر بعد الخصم</th><th>القيمة</th></tr>`
+    : `<tr><th>الكود</th><th>اسم الصنف</th><th>الكمية</th><th>السعر</th><th>القيمة</th></tr>`;
+
+  const meta = `
+  <table class="pk-meta"><tr>
+    <td class="r">اسم العميل : <b>${esc(cust.name || '')}</b></td>
+    <td class="c">كود العميل : <b>${esc(cust.code || cust.legacy_code || '—')}</b></td>
+    <td class="l">${isOwner ? 'التاريخ' : 'التاريخ'} : <b>${fmtDateAr(inv.invoice_date)}</b></td>
+  </tr><tr>
+    <td class="r">العنوان : ${esc(cust.address || '')}</td>
+    <td class="c">المندوب : ${esc(inv.salesman || '')}</td>
+    <td class="l">${isOwner ? '' : 'الساعة : <b>' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) + '</b>'}</td>
+  </tr><tr>
+    <td class="r">التليفون : <span class="num-ltr">${esc(cust.phone || '')}</span></td>
+    <td class="c">${inv.kind === 'return' ? '<b>مرتجع</b>' : ''}</td>
+    <td class="l"></td>
+  </tr></table>`;
+
+  const totalBlock = isOwner ? `
+    <div class="pk-qty">إجمالي عدد القطع : <span class="num-ltr">${nf(qty, 0)}</span></div>
+    <div class="pk-words">${wordsAr(total)}</div>
+    <div class="pk-bal">
+      <div class="r"><span>إجمالي الفاتورة : <span class="num-ltr">${nf(total, 3)}</span></span>
+        <span>${o.lastMove ? 'تاريخ اخر حركة: ' + fmtDate(o.lastMove) : ''}</span></div>
+      ${o.withBalance ? `
+      <div class="r"><span>الرصيد السابق : <span class="num-ltr">${nf(o.prevBalance, 3)}</span></span><span></span></div>
+      <div class="r big"><span>الرصيد الحالي : <span class="num-ltr">${nf(Number(o.prevBalance || 0) + total, 3)}</span></span><span></span></div>` : ''}
+    </div>` : `
+    <table class="pk-tbl" style="margin-top:0"><tr class="sum">
+      <td colspan="2" class="desc"><b>الإجمالي</b></td><td class="n"><b>${nf(qty, 0)}</b></td><td></td><td class="n"><b>${nf(total)}</b></td></tr></table>
+    <table class="pk-sum"><tr>
+      <td>ضريبة المبيعات : <b>${nf(tax)}</b></td>
+      <td>ض الخصم والإضافة : <b>${nf(disc)}</b></td>
+      <td>الصافي : <b>${nf(total)}</b></td>
+    </tr></table>`;
+
+  return `<div class="pk pk-page">
+    ${pkHead()}
+    <div class="pk-title">${title} <b>${arNum(inv.number)}</b></div>
+    ${meta}
+    <table class="pk-tbl">${head}${rows}</table>
+    ${totalBlock}
+    <div class="pk-sign"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
+    ${pkFoot(1, 1)}
+  </div>`;
+}
+
+function voucherHTML(v) {
+  const rows = (v.lines || []).map((l, i) => `<tr>
+      <td>${i + 1}</td><td class="cod">${esc(l.item_code || '')}</td>
+      <td class="desc">${esc(l.item_desc || '')}${l.colour ? ' — ' + esc(l.colour) : ''}</td>
+      <td>${esc(l.grade || '')}</td><td class="n">${nf(l.qty, 0)}</td></tr>`).join('');
+  const qty = (v.lines || []).reduce((a, l) => a + Number(l.qty || 0), 0);
+  return `<div class="pk pk-page">
+    ${pkHead()}
+    <div class="pk-title">${esc(v.title || 'إذن صرف')} رقم : <b>${arNum(v.number || '')}</b></div>
+    <table class="pk-meta"><tr>
+      <td class="r">الجهة / العميل : <b>${esc(v.party || '')}</b></td>
+      <td class="c">نوع الحركة : <b>${esc(v.kindLabel || '')}</b></td>
+      <td class="l">التاريخ : <b>${fmtDateAr(v.date)}</b></td>
+    </tr><tr><td class="r">ملاحظات : ${esc(v.note || '')}</td><td class="c">المسؤول : ${esc(v.staff || '')}</td><td class="l"></td></tr></table>
+    <table class="pk-vt"><tr><th style="width:8mm">م</th><th style="width:26mm">الكود</th><th>الصنف</th><th style="width:20mm">التقسيم</th><th style="width:18mm">الكمية</th></tr>
+    ${rows}
+    <tr><td colspan="4" class="desc"><b>إجمالي القطع</b></td><td class="n"><b>${nf(qty, 0)}</b></td></tr></table>
+    <div class="pk-sign"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
+    ${pkFoot(1, 1)}
+  </div>`;
+}
+
+function printDocs(htmls) {
+  const area = document.getElementById('print-area');
+  area.innerHTML = `<style>${PRINT_CSS}</style>` + htmls.join('');
+  setTimeout(() => { window.print(); }, 60);
+}
+window.addEventListener('afterprint', () => { document.getElementById('print-area').innerHTML = ''; });
