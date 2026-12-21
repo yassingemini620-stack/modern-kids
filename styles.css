@@ -216,4 +216,5 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
   #lines td.desccell input[data-f=item_desc]{display:none}
   #lines td.desccell.editing .desc-view{display:none}
   #lines td.desccell.editing input[data-f=item_desc]{display:block}
+  #lines td:last-child .del{width:36px;height:34px;border:1px solid #f2cccc;border-radius:9px;background:#fff6f6;font-size:19px;line-height:1}
 }
