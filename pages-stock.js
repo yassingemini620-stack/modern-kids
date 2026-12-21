@@ -23,8 +23,8 @@ PAGES.items = async function (view) {
         <div class="tiny muted">${i.min_qty && i.stock_qty <= i.min_qty ? '<span class="pill r">تحت الحد</span>' : ''}</div></td>
       ${showCost ? `<td class="n hide-sm">${money(i.cost_price)}</td>` : ''}
       <td class="n">${money(i.wholesale_price)}${i.pack_label ? `<div class="tiny muted">ثري ${esc(i.pack_label)}</div>` : ''}</td>
-      <td class="row" style="gap:4px">${can('items.edit') ? `<button class="btn sm ghost" data-edit="${i.id}">تعديل</button>` : ''}
-        ${can('inventory.move') ? `<button class="btn sm line" data-move="${i.id}">حركة</button>` : ''}</td>
+      <td class="row" style="gap:4px">${can('items.edit') ? `<button class="btn sm ghost" data-edit="${i.id}" style="white-space:nowrap">✎<span class="hide-sm"> تعديل</span></button>` : ''}
+        ${can('inventory.move') ? `<button class="btn sm line" data-move="${i.id}" style="white-space:nowrap">⇄<span class="hide-sm"> حركة</span></button>` : ''}</td>
     </tr>`).join('')}
   </table></div></div></div>` : `
   <div class="card" style="text-align:center;padding:34px 18px">
