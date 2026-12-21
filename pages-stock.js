@@ -12,8 +12,8 @@ PAGES.items = async function (view) {
       ${can('inventory.move') ? '<button class="btn ghost" id="voucher">إذن صرف</button>' : ''}
     </div>
   </div>
-  ${searchInput('q', 'ابحث بالكود أو الاسم أو اللون أو الباركود', q)}
-  ${rows.length ? `<div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  ${taHTML('ta-item', 'ta-item-res', 'ابحث بكود الصنف أو اسمه أو اللون', q)}
+  ${rows.length ? `<div id="item-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>الكود</th><th>الصنف</th><th>اللون</th><th>المخزون</th>${showCost ? '<th>التكلفة</th>' : ''}<th>سعر الجملة</th><th></th></tr>
     ${rows.map(i => `<tr>
       <td class="tiny mono"><b>${esc(i.code)}</b>${i.base_code ? `<div class="tiny muted">${esc(i.base_code)}</div>` : ''}</td>
@@ -26,7 +26,7 @@ PAGES.items = async function (view) {
       <td class="row" style="gap:4px">${can('items.edit') ? `<button class="btn sm ghost" data-edit="${i.id}">تعديل</button>` : ''}
         ${can('inventory.move') ? `<button class="btn sm line" data-move="${i.id}">حركة</button>` : ''}</td>
     </tr>`).join('')}
-  </table></div></div>` : `
+  </table></div></div></div>` : `
   <div class="card" style="text-align:center;padding:34px 18px">
     <div style="font-size:38px">📦</div>
     <h3 style="justify-content:center;margin-top:8px">مكان الأصناف جاهز</h3>
@@ -35,7 +35,7 @@ PAGES.items = async function (view) {
       فاللون يبقى نسخة من نفس التصميم. الأصناف فاضية لحد ما تبعتلي قايمتها.</p>
     ${can('items.create') ? '<button class="btn" id="add2">إضافة صنف</button>' : ''}
   </div>`}`;
-  onSearch('q', v => { S.app._q_items = v; return PAGES.items(view); });
+  bindTA(Object.assign({}, TA.items));
   const addBtn = document.getElementById('add') || document.getElementById('add2');
   if (addBtn) addBtn.onclick = () => itemForm(null);
   const vb = document.getElementById('voucher');
@@ -176,12 +176,12 @@ async function inventoryList(view) {
     <div class="sp">${can('inventory.move') ? '<a class="btn" href="#/inventory/new">+ إذن صرف</a>' : ''}</div>
   </div>
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-mv">طباعة الحركة</button></div>
-  ${searchInput('q', 'ابحث بكود الصنف أو اسمه أو اللون أو الملاحظة', q)}
+  ${taHTML('ta-mv', 'ta-mv-res', 'ابحث بكود الصنف أو اسمه أو الملاحظة', q)}
   <div class="row" style="margin-bottom:10px">
     <button class="btn sm ${!f ? '' : 'ghost'}" data-f="">الكل</button>
     ${Object.entries(labels).map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
   </div>
-  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  <div id="mv-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>التاريخ</th><th>الصنف</th><th>الحركة</th><th>الكمية</th><th>ملاحظات</th></tr>
     ${(rows || []).map(r => `<tr>
       <td class="tiny">${fmtDate(r.moved_at)}</td>
@@ -189,8 +189,8 @@ async function inventoryList(view) {
       <td><span class="pill ${r.ref_type === 'transfer' ? 'b' : (cls[r.kind] || 'm')}">${r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind)}</span></td>
       <td class="n">${nf(r.qty, 0)}</td>
       <td class="tiny muted">${esc(r.note || '')}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا حركات بعد</div></td></tr>'}
-  </table></div></div>`;
-  onSearch('q', v => { S.app._q_inv = v; return inventoryList(view); });
+  </table></div></div></div>`;
+  bindTA(Object.assign({}, TA.stock));
   const pm = document.getElementById('pr-mv');
   if (pm) pm.onclick = () => printDocs([docHTML({
     title: 'حركة المخزن' + (f ? ' — ' + (labels[f] || '') : ''),
@@ -296,8 +296,8 @@ async function ordersList(view) {
     <div class="sp">${can('orders.create') ? '<a class="btn" href="#/orders/new">+ طلب</a>' : ''}</div>
   </div>
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-ord">طباعة الطلبات</button></div>
-  ${searchInput('q', 'ابحث برقم الطلب أو الاسم أو المحل أو التليفون أو الحالة', q)}
-  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  ${taHTML('ta-ord', 'ta-ord-res', 'ابحث برقم الطلب أو اسم العميل أو التليفون', q)}
+  <div id="ord-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>العربون</th><th>المتبقي</th><th>الحالة</th><th>التاريخ</th></tr>
     ${(rows || []).map(r => `<tr>
       <td><a href="#/orders/${r.id}"><b>${esc(r.order_no || '—')}</b></a></td>
@@ -305,9 +305,9 @@ async function ordersList(view) {
       <td class="n">${money(r.total)}</td><td class="n">${money(r.deposit)}</td><td class="n"><b>${money(r.remaining)}</b></td>
       <td><span class="pill ${r.status === 'تم التسليم' ? 'g' : 'o'}">${esc(r.status || '')}</span></td>
       <td class="tiny">${fmtDate(r.order_date)}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">لا طلبات</div></td></tr>'}
-  </table></div></div>
+  </table></div></div></div>
   <div class="tiny muted">إجمالي المتبقي على الطلبات: <b>${money(totalRem)}</b></div>`;
-  onSearch('q', v => { S.app._q_orders = v; return ordersList(view); });
+  bindTA(Object.assign({}, TA.orders));
   const po = document.getElementById('pr-ord');
   if (po) po.onclick = () => printDocs([docHTML({
     title: 'الطلبات', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
