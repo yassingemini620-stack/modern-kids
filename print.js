@@ -1,6 +1,6 @@
 /* ===== Modern Kids — printing (invoice copies + issue vouchers) ===== */
 const PRINT_CSS = `
-.pk{background:#fff;color:#111;font-family:"Segoe UI",Tahoma,Arial,sans-serif;direction:rtl;padding:6mm 4mm;position:relative}
+.pk{background:#fff;color:#111;font-family:"Segoe UI",Tahoma,Arial,sans-serif;direction:rtl;padding:6mm 4mm;position:relative;width:100%}
 .pk *{box-sizing:border-box}
 .pk-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2mm}
 .pk-head img{height:22mm}
@@ -30,10 +30,10 @@ const PRINT_CSS = `
 .pk-sum{width:100%;border-collapse:collapse;margin-top:2mm;font-size:9.5pt}
 .pk-sum td{border:1px solid #333;padding:1.5mm 2mm;text-align:center}
 .pk-sum td b{font-variant-numeric:tabular-nums}
-.pk-sign{display:flex;justify-content:space-between;margin-top:12mm;font-size:10pt}
+.pk-sign{display:flex;justify-content:space-between;margin-top:16mm;font-size:10pt}
 .pk-sign div{width:45%;border-top:1px dotted #333;padding-top:1.5mm;text-align:center}
-.pk-foot{position:absolute;bottom:4mm;right:4mm;left:4mm;display:flex;justify-content:space-between;
-  font-size:8pt;color:#333;border-top:1px solid #ddd;padding-top:1.5mm}
+.pk-foot{display:flex;justify-content:space-between;font-size:8pt;color:#333;border-top:1px solid #ddd;
+  padding-top:1.5mm;margin-top:10mm}
 .pk-vt{width:100%;border-collapse:collapse;font-size:9.5pt;margin-top:2mm}
 .pk-vt th,.pk-vt td{border:1px solid #333;padding:1.5mm;text-align:center}
 .pk-vt th{background:#f2f2f2}
