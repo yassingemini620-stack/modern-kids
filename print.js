@@ -131,30 +131,40 @@ function invoiceHTML(inv, lines, cust, o) {
     ? `<tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر قبل الخصم</th><th>الخصم</th><th>%</th><th>السعر بعد الخصم</th><th>القيمة</th></tr>`
     : `<tr><th>الكود</th><th>اسم الصنف</th><th>الكمية</th><th>السعر</th><th>القيمة</th></tr>`;
 
-  const meta = `
+  const clock = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  const meta = isOwner ? `
   <table class="pk-meta"><tr>
     <td class="r">اسم العميل : <b>${esc(cust.name || '')}</b></td>
     <td class="c">كود العميل : <b>${esc(cust.code || cust.legacy_code || '—')}</b></td>
-    <td class="l">${isOwner ? 'التاريخ' : 'التاريخ'} : <b>${fmtDateAr(inv.invoice_date)}</b></td>
+    <td class="l">التاريخ : <b>${fmtDateAr(inv.invoice_date)}</b></td>
   </tr><tr>
     <td class="r">العنوان : ${esc(cust.address || '')}</td>
     <td class="c">المندوب : ${esc(inv.salesman || '')}</td>
-    <td class="l">${isOwner ? '' : 'الساعة : <b>' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) + '</b>'}</td>
+    <td class="l"></td>
   </tr><tr>
     <td class="r">التليفون : <span class="num-ltr">${esc(cust.phone || '')}</span></td>
     <td class="c">${inv.kind === 'return' ? '<b>مرتجع</b>' : ''}</td>
     <td class="l"></td>
+  </tr></table>` : `
+  <table class="pk-meta"><tr>
+    <td class="r">اسم العميل : <b>${esc(cust.name || '')}</b></td>
+    <td class="c">كود العميل : <b>${esc(cust.code || cust.legacy_code || '—')}</b></td>
+    <td class="l">التاريخ : <b>${fmtDateAr(inv.invoice_date)}</b></td>
+  </tr><tr>
+    <td class="r"></td>
+    <td class="c"></td>
+    <td class="l">الساعة : <b>${clock}</b></td>
   </tr></table>`;
 
   const totalBlock = isOwner ? `
-    <div class="pk-qty">إجمالي عدد القطع : <span class="num-ltr">${nf(qty, 0)}</span></div>
+    <div class="pk-qty">إجمالي عدد القطع : <span class="num-ltr">${nf(qty, 3)}</span></div>
     <div class="pk-words">${wordsAr(total)}</div>
     <div class="pk-bal">
       <div class="r"><span>إجمالي الفاتورة : <span class="num-ltr">${nf(total, 3)}</span></span>
         <span>${o.lastMove ? 'تاريخ آخر حركة: ' + fmtDate(o.lastMove) : ''}</span></div>
       ${o.withBalance ? `
-      <div class="r"><span>الرصيد السابق : <span class="num-ltr">${money(o.prevBalance)}</span></span><span></span></div>
-      <div class="r big"><span>الرصيد الحالي : <span class="num-ltr">${money(Number(o.prevBalance || 0) + total)}</span></span><span></span></div>` : ''}
+      <div class="r"><span>الرصيد السابق : <span class="num-ltr">${nf(o.prevBalance, 3)}</span></span><span></span></div>
+      <div class="r big"><span>الرصيد الحالي : <span class="num-ltr">${nf(Number(o.prevBalance || 0) + total, 3)}</span></span><span></span></div>` : ''}
     </div>` : `
     <table class="pk-tbl" style="margin-top:0"><tr class="sum">
       <td colspan="2" class="desc"><b>الإجمالي</b></td><td class="n"><b>${nf(qty, 0)}</b></td><td></td><td class="n"><b>${nf(total)}</b></td></tr></table>
