@@ -14,14 +14,14 @@ PAGES.items = async function (view) {
   </div>
   ${taHTML('ta-item', 'ta-item-res', 'ابحث بكود الصنف أو اسمه أو اللون', q)}
   ${rows.length ? `<div id="item-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>الكود</th><th>الصنف</th><th>اللون</th><th>المخزون</th>${showCost ? '<th>التكلفة</th>' : ''}<th>سعر الجملة</th><th></th></tr>
+    <tr><th>الكود</th><th>الصنف</th><th class="hide-sm">اللون</th><th>المخزون</th>${showCost ? '<th class="hide-sm">التكلفة</th>' : ''}<th>سعر الجملة</th><th></th></tr>
     ${rows.map(i => `<tr>
       <td class="tiny mono"><b>${esc(i.code)}</b>${i.base_code ? `<div class="tiny muted">${esc(i.base_code)}</div>` : ''}</td>
-      <td>${esc(i.name)}<div class="tiny muted">${esc(i.category || '')}</div></td>
-      <td class="tiny">${esc(i.colour || '—')}</td>
+      <td>${esc(i.name)}<div class="tiny muted">${esc(i.category || '')}${i.colour ? ' — ' + esc(i.colour) : ''}</div></td>
+      <td class="tiny hide-sm">${esc(i.colour || '—')}</td>
       <td class="n"><b>${nf(i.stock_qty, 0)}</b>
         <div class="tiny muted">${i.min_qty && i.stock_qty <= i.min_qty ? '<span class="pill r">تحت الحد</span>' : ''}</div></td>
-      ${showCost ? `<td class="n">${money(i.cost_price)}</td>` : ''}
+      ${showCost ? `<td class="n hide-sm">${money(i.cost_price)}</td>` : ''}
       <td class="n">${money(i.wholesale_price)}${i.pack_label ? `<div class="tiny muted">ثري ${esc(i.pack_label)}</div>` : ''}</td>
       <td class="row" style="gap:4px">${can('items.edit') ? `<button class="btn sm ghost" data-edit="${i.id}">تعديل</button>` : ''}
         ${can('inventory.move') ? `<button class="btn sm line" data-move="${i.id}">حركة</button>` : ''}</td>
