@@ -104,8 +104,10 @@ async function customerView(view, id) {
       <div class="stat r"><div class="lbl">المتبقي</div><div class="val" style="font-size:16px">${money(Math.abs(bal))}</div>
         <span class="pill ${dir.c}" style="font-size:12px">${dir.l}</span></div>
     </div>
-    <div class="grid g3" style="margin-top:10px">
+    <div class="grid g4" style="margin-top:10px">
       <div><div class="tiny muted">الرصيد الافتتاحي</div><b>${money(c.opening_balance || 0)}</b></div>
+      <div><div class="tiny muted">مشتريات الفترة (ملف قديم)</div><b>${money(c.period_purchases || 0)}</b>
+        <div class="tiny muted">مش مديونية</div></div>
       <div><div class="tiny muted">شيكات معلّقة</div><b>${money(c.pending_total || 0)}</b></div>
       <div><div class="tiny muted">الطلبات / التحضير</div><b>${intf((ords || []).length)} / ${intf((preps || []).length)}</b></div>
     </div>
