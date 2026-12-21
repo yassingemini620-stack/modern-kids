@@ -225,18 +225,10 @@ function bindCustomerPicker(o) {
   function show(c) {
     const bal = Number(c.balance || 0), d = balDir(bal);
     const code = c.code || c.legacy_code || '';
-    selBox.innerHTML = `<div style="margin:0;padding:10px 12px;border:1.5px solid var(--blue);border-radius:12px;background:#f7fbff;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center">
-        <div style="min-width:0;text-align:right">
-          <b style="font-size:15px">${esc(c.name)}</b>${c.shop_name ? ' <span class="tiny muted">— ' + esc(c.shop_name) + '</span>' : ''}
-          <div class="tiny muted" style="margin-top:2px">${esc(c.phone || '')}${c.address ? ' — ' + esc(c.address) : ''}</div>
-          ${code ? '<div class="tiny muted">كود: ' + esc(code) + '</div>' : ''}
-        </div>
-        <div style="text-align:center;flex:0 0 auto">
-          <div class="tiny muted">الرصيد السابق</div>
-          <div style="font-size:19px;font-weight:800;line-height:1.25">${money(Math.abs(bal))}</div>
-          <span class="pill ${d.c}" style="font-size:12px">${d.l}</span>
-          <div class="tiny muted" style="margin-top:2px">${d.t}</div>
-        </div></div>`;
+    selBox.innerHTML = `<div style="margin:0;padding:10px 12px;border:1.5px solid var(--blue);border-radius:12px;background:#f7fbff">
+        <b style="font-size:15px">${esc(c.name)}</b>${c.shop_name ? ' <span class="tiny muted">— ' + esc(c.shop_name) + '</span>' : ''}
+        <div class="tiny muted" style="margin-top:2px">${esc(c.phone || '')}${c.address ? ' — ' + esc(c.address) : ''}</div>
+        ${code ? '<div class="tiny muted">كود: ' + esc(code) + '</div>' : ''}</div>`;
   }
   function pick(c) {
     seq++;
