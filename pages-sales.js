@@ -168,8 +168,9 @@ async function invoiceEditor(view, kind) {
   <div class="card">
     <div class="grid g2">
       <div class="field"><label>العميل</label>
-        <input class="inp" id="cust-search" list="cust-list" placeholder="اكتب اسم العميل أو المحل أو التليفون">
-        <datalist id="cust-list">${custs.map(c => `<option value="${esc(c.name)}${c.shop_name ? ' - ' + esc(c.shop_name) : ''}">${esc(c.phone || '')}</option>`).join('')}</datalist>
+        <input class="inp" id="cust-search" placeholder="ابحث بالاسم أو التليفون أو المحل" autocomplete="off">
+        <div id="cust-results" style="display:none;margin-top:6px"></div>
+        <div id="cust-selected" style="margin-top:6px"></div>
       </div>
       <div class="field"><label>التاريخ</label><input type="date" class="inp" id="inv-date" value="${st.invoice_date}"></div>
     </div>
@@ -177,7 +178,6 @@ async function invoiceEditor(view, kind) {
       <div class="field"><label>المندوب</label><input class="inp" id="inv-sales" value="${esc(S.staff.name)}"></div>
       <div class="field"><label>ملاحظات</label><input class="inp" id="inv-notes" placeholder="اختياري"></div>
     </div>
-    <div class="tiny muted" id="cust-bal"></div>
   </div>
 
   <div class="card">
@@ -259,14 +259,109 @@ async function invoiceEditor(view, kind) {
   document.getElementById('inv-date').onchange = e => st.invoice_date = e.target.value;
 
   const cs = document.getElementById('cust-search');
-  cs.onchange = async () => {
-    const v = cs.value.trim();
-    const c = custs.find(x => (x.name + (x.shop_name ? ' - ' + x.shop_name : '')) === v) || custs.find(x => x.name === v);
-    if (!c) { st.customer_id = ''; document.getElementById('cust-bal').textContent = ''; return; }
+  const resBox = document.getElementById('cust-results');
+  const selBox = document.getElementById('cust-selected');
+  let stimer;
+  const dirOf = b => b > 0.004 ? { c: 'r', l: 'عليه', t: 'مديونية على العميل' }
+    : b < -0.004 ? { c: 'g', l: 'له', t: 'رصيد للعميل عندنا' }
+      : { c: 'm', l: 'لا شيء', t: 'الحساب مسدد بالكامل' };
+
+  function showSelected(c) {
+    const bal = Number(c.balance || 0);
+    const d = dirOf(bal);
+    selBox.innerHTML = `<div class="card" style="margin:0;padding:12px;border:1.5px solid var(--blue)">
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <div style="min-width:0">
+          <b>${esc(c.name)}</b>${c.shop_name ? ' — ' + esc(c.shop_name) : ''}
+          <div class="tiny muted">${esc(c.address || '')}${c.phone ? ' — ' + esc(c.phone) : ''}</div>
+          <div class="tiny muted">كود: ${esc(c.code || c.legacy_code || '—')}</div>
+        </div>
+        <div style="text-align:center;flex:0 0 auto">
+          <div class="tiny muted">الرصيد السابق</div>
+          <div style="font-size:20px;font-weight:800;line-height:1.2">${money(Math.abs(bal))}</div>
+          <span class="pill ${d.c}" style="font-size:13px">${d.l}</span>
+          <div class="tiny muted">${d.t}</div>
+        </div>
+      </div></div>`;
+  }
+  function pick(c) {
     st.customer_id = c.id;
-    document.getElementById('cust-bal').innerHTML =
-      `الرصيد الحالي: <b>${money(c.balance)}</b> — المحصّل: ${money(c.collected_total)} — المرتجع: ${money(c.returns_total)}`;
+    cs.value = c.name;
+    resBox.style.display = 'none';
+    showSelected(c);
+  }
+  function showResults(list, q) {
+    if (!list.length) {
+      resBox.innerHTML = `<div class="card" style="margin:0;padding:12px">
+        <div class="small">لا يوجد عميل مطابق لـ «${esc(q)}»</div>
+        <button class="btn sm" id="cust-new" style="margin-top:8px">+ إضافة عميل جديد بهذا الاسم</button></div>`;
+      resBox.style.display = '';
+      document.getElementById('cust-new').onclick = () => newCustomerInline(q);
+      return;
+    }
+    resBox.innerHTML = `<div class="card" style="margin:0;padding:0;max-height:270px;overflow:auto">
+      ${list.slice(0, 8).map(c => {
+        const bal = Number(c.balance || 0); const d = dirOf(bal);
+        return `<div class="row" data-pick="${c.id}" style="padding:10px 12px;border-bottom:1px solid #f0f4f7;cursor:pointer;justify-content:space-between;gap:10px">
+          <div style="min-width:0"><b>${esc(c.name)}</b>${c.shop_name ? ' — ' + esc(c.shop_name) : ''}
+            <div class="tiny muted">${esc(c.phone || '')} ${esc(c.address || '')}</div></div>
+          <div style="text-align:center;flex:0 0 auto"><span class="pill ${d.c}">${d.l}</span>
+            <div class="tiny mono">${money(Math.abs(bal))}</div></div></div>`;
+      }).join('')}</div>`;
+    resBox.style.display = '';
+    resBox.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => {
+      const c = list.find(x => x.id === el.dataset.pick);
+      if (c) pick(c);
+    });
+  }
+  cs.oninput = () => {
+    clearTimeout(stimer);
+    const q = cs.value.trim();
+    st.customer_id = '';
+    selBox.innerHTML = '';
+    if (q.length < 2) { resBox.style.display = 'none'; return; }
+    stimer = setTimeout(async () => {
+      try {
+        const list = await customersList(q);
+        if (list.length === 1 && q.length >= 3) { pick(list[0]); return; }
+        showResults(list, q);
+      } catch (e) { err(e); }
+    }, 300);
   };
+
+  function newCustomerInline(name) {
+    openModal(`<h3>عميل جديد</h3>
+      <div class="grid g2">
+        <div class="field"><label>الاسم *</label><input class="inp" id="nc-name" value="${esc(name || '')}"></div>
+        <div class="field"><label>اسم المحل</label><input class="inp" id="nc-shop"></div>
+      </div>
+      <div class="grid g2">
+        <div class="field"><label>التليفون</label><input class="inp" id="nc-phone" inputmode="tel"></div>
+        <div class="field"><label>العنوان</label><input class="inp" id="nc-addr"></div>
+      </div>
+      <div class="foot"><button class="btn ghost" id="nc-cancel">إلغاء</button><button class="btn" id="nc-save">حفظ واختيار</button></div>`, {
+      onMount(box) {
+        box.querySelector('#nc-cancel').onclick = closeModal;
+        box.querySelector('#nc-save').onclick = async () => {
+          const nm = box.querySelector('#nc-name').value.trim();
+          if (!nm) { bad('الاسم مطلوب'); return; }
+          try {
+            const r = await rpc('api_save_customer', {
+              p: {
+                name: nm, shop_name: box.querySelector('#nc-shop').value.trim(),
+                phone: box.querySelector('#nc-phone').value.trim(),
+                address: box.querySelector('#nc-addr').value.trim(), opening_balance: 0
+              }
+            });
+            closeModal();
+            const row = (await sel('v_customer_balances', 'select=*&id=eq.' + r.id))[0];
+            pick(row || { id: r.id, name: nm, balance: 0 });
+            ok('تم إنشاء العميل واختياره');
+          } catch (e) { err(e); }
+        };
+      }
+    });
+  }
 
   document.getElementById('save').onclick = async () => {
     if (!st.customer_id) { bad('اختر العميل أولًا'); return; }
