@@ -165,7 +165,7 @@ const PAIR_CSS = `
 .pk-pair .pk-foot{font-size:5.4pt;margin-top:3mm;padding-top:0.8mm}
 .pk-cont{text-align:center;font-size:8pt;font-weight:700;margin-top:2mm;padding-top:1mm;border-top:1px dashed #666}
 `;
-const A4_LIMIT_PX = 281 * 96 / 25.4; /* A4 height minus 8mm margins top and bottom */
+const A4_LIMIT_PX = 275 * 96 / 25.4; /* A4 height minus 8mm margins, less 6mm safety so a sheet never spills */
 function pairTooTall(inv, lines, cust, o, per) {
   const d = document.createElement('div');
   d.style.cssText = 'position:fixed;left:-9999px;top:0;width:194mm;background:#fff';
@@ -214,10 +214,11 @@ function invoiceHTML(inv, lines, cust, o) {
     const dp = Number(l.discount_pct || 0), dv = Number(l.discount_value || 0);
     const after = price * (1 - dp / 100) - (l.qty ? dv / l.qty : 0);
     const val = Math.round((Number(l.qty || 0) * after) * 100) / 100;
+    const descTxt = (l.item_desc || '') + (l.colour && String(l.item_desc || '').indexOf(l.colour) < 0 ? ' — ' + l.colour : '');
     if (isOwner) {
       return `<tr>
         <td class="cod">${esc(l.item_code || '')}</td>
-        <td class="desc">${esc(l.item_desc || '')}${l.colour ? ' — ' + esc(l.colour) : ''}</td>
+        <td class="desc">${esc(descTxt)}</td>
         <td class="n">${nf(l.qty, 0)}</td>
         <td class="n">${nf(price)}</td>
         <td class="n">${nf(dv)}</td>
@@ -227,7 +228,7 @@ function invoiceHTML(inv, lines, cust, o) {
     }
     return `<tr>
       <td class="cod">${esc(l.item_code || '')}</td>
-      <td class="desc">${esc(l.item_desc || '')}${l.colour ? ' — ' + esc(l.colour) : ''}</td>
+      <td class="desc">${esc(descTxt)}</td>
       <td class="n">${nf(l.qty, 0)}</td>
       <td class="n">${nf(price)}</td>
       <td class="n">${nf(val)}</td></tr>`;
