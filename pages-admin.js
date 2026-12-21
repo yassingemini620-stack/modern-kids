@@ -368,11 +368,47 @@ PAGES.settings = async function (view) {
     </table></div>` : '<div class="tiny muted" style="margin-top:8px">لا نسخ محفوظة بعد</div>'}
   </div>
 
+  <div class="card"><h3>استعادة من ملف</h3>
+    <p class="small muted">اختار ملف نسخة احتياطية. البرنامج يعرض لك اللي جواه قبل ما يغيّر أي حاجة، وياخد نسخة من الوضع الحالي الأول، فالاستعادة الغلط ترجع.</p>
+    ${can('backup.export') ? '<input type="file" id="rs-file" accept="application/json,.json" class="inp">' : '<div class="tiny muted">لا تملك صلاحية</div>'}
+    <div id="rs-preview" style="margin-top:10px"></div>
+  </div>
+
   <div class="card"><h3>عن البرنامج</h3>
     <div class="small muted">Modern Kids — نظام إدارة المبيعات والمخزن والتحصيلات.</div>
     <div class="tiny muted" style="margin-top:6px">النسخة 1.0</div>
   </div>`;
 
+  const rsFile = document.getElementById('rs-file');
+  if (rsFile) rsFile.onchange = async () => {
+    const f = rsFile.files[0]; if (!f) return;
+    const box = document.getElementById('rs-preview');
+    try {
+      const j = JSON.parse(await f.text());
+      const n = k => (Array.isArray(j[k]) ? j[k].length : 0);
+      box.innerHTML = `<div class="card" style="margin:0;padding:12px;border:1.5px solid var(--blue)">
+        <b>${esc(f.name)}</b> <span class="tiny muted">${(f.size / 1024).toFixed(0)} كيلوبايت</span>
+        <div class="small">تاريخ النسخة: <b>${j.taken_at ? fmtDate(j.taken_at) : 'غير معروف'}</b></div>
+        <div class="tbl-wrap" style="margin-top:8px"><table class="tbl">
+          <tr><th>العميل</th><th>الصنف</th><th>الفاتورة</th><th>الدفعات</th><th>الطلبات</th><th>الحركة</th><th>سجل المبيعات</th></tr>
+          <tr><td class="n">${intf(n('customers'))}</td><td class="n">${intf(n('items'))}</td><td class="n">${intf(n('invoices'))}</td>
+            <td class="n">${intf(n('payments'))}</td><td class="n">${intf(n('orders'))}</td><td class="n">${intf(n('stock_moves'))}</td>
+            <td class="n">${intf(n('sales_history'))}</td></tr>
+        </table></div>
+        <button class="btn r" id="rs-go" style="margin-top:10px">استعادة هذه النسخة</button>
+        <div class="tiny muted" style="margin-top:6px">الاستعادة تستبدل بيانات العملاء والأصناف والفواتير والدفعات والطلبات والحركة والإعدادات باللي في الملف. الموظفين وكلمات السر مش جزء من النسخة.</div>
+      </div>`;
+      document.getElementById('rs-go').onclick = () => confirmBox('استعادة نسخة احتياطية',
+        'كل البيانات الحالية هتتبدل باللي في الملف. نسخة من الوضع الحالي بتتحفظ تلقائيًا قبل الاستعادة، فتقدر ترجع.', async () => {
+          try {
+            await rpc('api_restore', {p: j, p_confirm: 'RESTORE'});
+            ok('تمت الاستعادة');
+            await loadAppSettings();
+            setTimeout(() => location.reload(), 900);
+          } catch (e) { err(e); }
+        }, 'استعادة');
+    } catch (e) { box.innerHTML = '<div class="small" style="color:var(--bad)">الملف ده مش نسخة صالحة: ' + esc(String(e.message || e)) + '</div>'; }
+  };
   const sv = document.getElementById('st-save');
   if (sv) sv.onclick = async () => {
     try {
