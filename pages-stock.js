@@ -3,7 +3,9 @@
 /* ---------------- items ---------------- */
 PAGES.items = async function (view) {
   const q = S.app._q_items || '';
-  const rows = await itemsList(q);
+  const cat = S.app._q_items_cat || '';
+  const lim = S.app._items_limit || 300;
+  const [rows, counts] = await Promise.all([itemsList(q, cat, lim), rpc('api_item_counts').catch(() => null)]);
   const showCost = can('items.cost');
   view.innerHTML = `
   <div class="page-title">الأصناف
@@ -12,7 +14,12 @@ PAGES.items = async function (view) {
       ${can('inventory.move') ? '<button class="btn ghost" id="voucher">إذن صرف</button>' : ''}
     </div>
   </div>
+  <div class="row no-print" style="margin-bottom:10px">
+    ${[['', 'الكل'], ['بيبى', 'بيبى'], ['وسط', 'وسط'], ['محير', 'محير']].map(([k, l]) =>
+      `<button class="btn sm ${cat === k ? '' : 'ghost'}" data-cat="${k}">${l}${counts ? ' (' + intf(k ? counts[l] || 0 : counts.all) + ')' : ''}</button>`).join('')}
+  </div>
   ${taHTML('ta-item', 'ta-item-res', 'ابحث بكود الصنف أو اسمه أو اللون', q)}
+  ${counts ? `<div class="tiny muted" style="margin-bottom:6px">معروض ${intf(rows.length)} من ${intf(cat ? counts[cat] || 0 : counts.all)} صنف</div>` : ''}
   ${rows.length ? `<div id="item-list"><div class="card only-desktop" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>الكود</th><th>الصنف</th><th class="hide-sm">اللون</th><th>المخزون</th>${showCost ? '<th class="hide-sm">التكلفة</th>' : ''}<th>سعر الجملة</th><th></th></tr>
     ${rows.map(i => `<tr>
@@ -46,7 +53,8 @@ PAGES.items = async function (view) {
       ${can('items.edit') ? `<button class="btn sm ghost" data-edit="${i.id}">تعديل</button>` : ''}
       ${can('inventory.move') ? `<button class="btn sm line" data-move="${i.id}">حركة</button>` : ''}
     </div>
-  </div>`).join('')}</div></div>` : `
+  </div>`).join('')}</div>
+  ${(counts ? (cat ? counts[cat] || 0 : counts.all) : 0) > rows.length ? `<button class="btn ghost wide" id="items-more" style="margin-top:8px">عرض المزيد (${intf((cat ? counts[cat] || 0 : counts.all) - rows.length)} كمان)</button>` : ''}</div>` : `
   <div class="card" style="text-align:center;padding:34px 18px">
     <div style="font-size:38px">📦</div>
     <h3 style="justify-content:center;margin-top:8px">مكان الأصناف جاهز</h3>
@@ -56,6 +64,11 @@ PAGES.items = async function (view) {
     ${can('items.create') ? '<button class="btn" id="add2">إضافة صنف</button>' : ''}
   </div>`}`;
   bindTA(Object.assign({}, TA.items));
+  view.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+    S.app._q_items_cat = b.dataset.cat; S.app._items_limit = 300; route();
+  });
+  const moreBtn = document.getElementById('items-more');
+  if (moreBtn) moreBtn.onclick = () => { S.app._items_limit = (S.app._items_limit || 300) + 300; route(); };
   const addBtn = document.getElementById('add') || document.getElementById('add2');
   if (addBtn) addBtn.onclick = () => itemForm(null);
   const vb = document.getElementById('voucher');
@@ -98,7 +111,9 @@ function itemForm(item) {
     </div>
     <div class="grid g3">
       <div class="field"><label>حد التنبيه</label><input class="inp" id="i-min" inputmode="decimal" value="${it.min_qty || 0}"></div>
-      <div class="field"><label>التصنيف</label><input class="inp" id="i-cat" value="${esc(it.category || '')}"></div>
+      <div class="field"><label>التصنيف</label><select class="inp" id="i-cat">
+        ${['بيبى', 'وسط', 'محير'].map(c => `<option value="${c}" ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+        <option value="" ${!['بيبى', 'وسط', 'محير'].includes(it.category || '') ? 'selected' : ''}>بدون تصنيف</option></select></div>
       <div class="field"><label>الباركود</label><input class="inp" id="i-bar" value="${esc(it.barcode || '')}"></div>
     </div>
     ${item ? '' : `<div class="field"><label>رصيد افتتاحي (اختياري)</label><input class="inp" id="i-qty" inputmode="decimal" value="0"></div>`}
