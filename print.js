@@ -141,11 +141,53 @@ const PAIR_CSS = `
 .pk-sum2 td:first-child{font-weight:700;width:52%}
 .pk-sum2 td:last-child{text-align:left;font-variant-numeric:tabular-nums;direction:ltr}
 .pk-sum2 tr.big td{font-size:8.6pt;font-weight:800;border-bottom:1px solid #333;border-top:1px solid #333}
+.pk-pair .pk{padding:3mm 2mm}
+.pk-pair .pk-head img{height:11mm}
+.pk-pair .pk-head{margin-bottom:1mm}
+.pk-pair .pk-brand{font-size:12pt}
+.pk-pair .pk-title{font-size:9.5pt;margin:0.4mm 0 1mm}
+.pk-pair .pk-title b{font-size:10pt}
+.pk-pair .pk-meta{font-size:6.6pt;margin-bottom:1.2mm}
+.pk-pair .pk-meta td{padding:0.6mm 0.9mm}
+.pk-pair .pk-tbl{font-size:6.1pt}
+.pk-pair .pk-tbl th{font-size:5.7pt;padding:0.5mm .3mm}
+.pk-pair .pk-tbl td{padding:0.6mm .4mm;line-height:1.12}
+.pk-pair .pk-tbl td.desc{font-size:6.1pt}
+.pk-pair .pk-qty{font-size:6.8pt;margin:0.6mm 0}
+.pk-pair .pk-words{font-size:6.6pt;margin:0.6mm 0 1mm}
+.pk-pair .pk-bal{font-size:6.6pt;margin-top:1mm;padding-top:1mm}
+.pk-pair .pk-bal .r{padding:0.4mm 0}
+.pk-pair .pk-bal .r.big{font-size:7.4pt}
+.pk-sum2{font-size:6.6pt;margin-top:0.8mm}
+.pk-sum2 td{padding:0.5mm 1mm}
+.pk-sum2 tr.big td{font-size:7.4pt}
+.pk-pair .pk-sign{font-size:6.4pt;margin-top:5mm}
+.pk-pair .pk-foot{font-size:5.4pt;margin-top:3mm;padding-top:0.8mm}
 `;
+const A4_LIMIT_PX = 281 * 96 / 25.4; /* A4 height minus 8mm margins top and bottom */
+function pairTooTall(inv, lines, cust, o, per) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:-9999px;top:0;width:194mm;background:#fff';
+  d.innerHTML = '<style>' + PRINT_CSS + PAIR_CSS + '</style>' + invoicePairHTML(inv, lines, cust, Object.assign({}, o, { perPage: per }));
+  document.body.appendChild(d);
+  let tall = false;
+  d.querySelectorAll('.pk').forEach(e => { if (e.getBoundingClientRect().height > A4_LIMIT_PX) tall = true; });
+  d.remove();
+  return tall;
+}
+function fitPerPage(inv, lines, cust, o) {
+  const merged = mergeLines(lines);
+  let lo = 1, hi = Math.min(merged.length || 1, 40), best = 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (!pairTooTall(inv, merged, cust, o, mid)) { best = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return best;
+}
 function invoicePairHTML(inv, lines, cust, o) {
   o = o || {};
   const merged = mergeLines(lines);
-  const per = o.perPage || 13;
+  const per = o.perPage || fitPerPage(inv, merged, cust, o);
   const pages = Math.max(1, Math.ceil(merged.length / per));
   let out = '';
   for (let p = 0; p < pages; p++) {
