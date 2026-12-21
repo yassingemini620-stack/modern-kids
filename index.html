@@ -6,23 +6,26 @@
 <meta name="theme-color" content="#1298d4">
 <title>Modern Kids — نظام الإدارة</title>
 <script>
-/* if this page was served from a cache, pull the current build instead */
+/* if this page came out of a cache, pull the current build instead */
 (function () {
-  var CUR = '28';
-  try {
+  var CUR = '29';
+  function go() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (!j || !j.v) return;
         var v = String(j.v);
-        if (v === CUR) return;
-        if (sessionStorage.getItem('mk_reload') === v) return;
-        sessionStorage.setItem('mk_reload', v);
+        if (v === CUR) { try { sessionStorage.removeItem('mk_reload'); } catch (e) { } return; }
+        var n = parseInt(sessionStorage.getItem('mk_reload') || '0', 10);
+        if (n >= 2) return;
+        try { sessionStorage.setItem('mk_reload', String(n + 1)); } catch (e) { }
         var u = new URL(location.href);
         u.searchParams.set('v', v);
+        u.searchParams.set('r', String(n + 1));
         location.replace(u.toString());
       }).catch(function () { });
-  } catch (e) { }
+  }
+  try { go(); } catch (e) { }
 })();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -30,22 +33,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Modern Kids">
-<link rel="stylesheet" href="styles.css?v=28">
+<link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body>
 <div id="root"></div>
 <div id="toast" class="toast"></div>
 <div id="modal" class="modal-back" hidden><div class="modal" id="modal-box"></div></div>
 <div id="print-area" class="print-area"></div>
-<script src="core.js?v=28"></script>
-<script src="print.js?v=28"></script>
-<script src="pages-sales.js?v=28"></script>
-<script src="pages-stock.js?v=28"></script>
-<script src="pages-admin.js?v=28"></script>
+<script src="core.js?v=29"></script>
+<script src="print.js?v=29"></script>
+<script src="pages-sales.js?v=29"></script>
+<script src="pages-stock.js?v=29"></script>
+<script src="pages-admin.js?v=29"></script>
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/jsqr.js"></script>
-<script src="pages-prep.js?v=28"></script>
-<script src="pages-customer.js?v=28"></script>
-<script src="app.js?v=28"></script>
+<script src="pages-prep.js?v=29"></script>
+<script src="pages-customer.js?v=29"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
