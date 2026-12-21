@@ -190,3 +190,5 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
 .ta-row .ta-main { min-width:0 }
 .ta-row .ta-side { text-align:center; flex:0 0 auto }
 .ta-row b { font-size:15px }
+
+@media(max-width:430px){.hide-sm{display:none}}
