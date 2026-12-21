@@ -159,7 +159,7 @@ async function itemsList(q) {
 async function doLogin(name, pin) {
   const r = await rpc('api_login', { p_name: name, p_pin: pin });
   if (!r || !r.ok) {
-    const map = { no_user: 'الاسم غير موجود', bad_pin: 'كلمة السر غلط', inactive: 'الحساب موقوف', locked: 'الحساب مقفول مؤقتًا، حاول بعد ٥ دقائق' };
+    const map = { bad_login: 'الاسم أو كلمة السر غلط', locked: 'محاولات كتير - الحساب مقفول مؤقتًا، جرّب بعد شوية' };
     throw new Error(map[r && r.error] || 'تعذر الدخول');
   }
   S.token = r.token;
