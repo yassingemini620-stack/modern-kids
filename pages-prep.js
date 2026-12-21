@@ -16,6 +16,7 @@ PAGES.prepare = async function (view) {
     </div>
     <div class="tiny muted" id="hint">الكود اللي بتقراه الكاميرا أو القارئ هو كود الموديل نفسه. الحجز بينقص من المتاح فورًا.</div>
     <video id="camview" class="hidden" style="width:100%;border-radius:12px;margin-top:8px" playsinline muted></video>
+    <button class="btn ghost sm hidden" id="cam-stop" style="margin-top:6px">إيقاف الكاميرا</button>
   </div>
   <div class="card">
     <h3>الكميات المحجوزة</h3>
@@ -59,21 +60,53 @@ PAGES.prepare = async function (view) {
 
   document.getElementById('cam').onclick = async () => {
     const v = document.getElementById('camview');
-    if (!('BarcodeDetector' in window)) { bad('المتصفح لا يدعم قراءة الكاميرا — استخدم قارئ باركود أو اكتب الكود'); return; }
+    const stopBtn = document.getElementById('cam-stop');
+    let stream;
     try {
-      const det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] });
-      const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      v.srcObject = st; v.classList.remove('hidden'); await v.play();
-      const loop = async () => {
-        if (v.classList.contains('hidden')) return;
-        try {
-          const codes = await det.detect(v);
-          if (codes && codes.length) { addCode(codes[0].rawValue); }
-        } catch (e) { }
-        setTimeout(loop, 700);
-      };
-      loop();
-    } catch (e) { bad('تعذر فتح الكاميرا'); }
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    } catch (e) {
+      bad('مش قادر أفتح الكاميرا - اسمح بالوصول للكاميرا من اعدادات المتصفح');
+      return;
+    }
+    v.srcObject = stream;
+    v.classList.remove('hidden');
+    stopBtn.classList.remove('hidden');
+    try { await v.play(); } catch (e) { }
+    let detector = null;
+    if ('BarcodeDetector' in window) {
+      try { detector = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] }); } catch (e) { detector = null; }
+    }
+    const cv = document.createElement('canvas');
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    let stopped = false;
+    const stop = () => {
+      stopped = true;
+      try { stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      v.classList.add('hidden');
+      stopBtn.classList.add('hidden');
+    };
+    stopBtn.onclick = stop;
+    const tick = async () => {
+      if (stopped) return;
+      let val = null;
+      if (v.readyState >= 2) {
+        if (detector) {
+          try { const c = await detector.detect(v); if (c && c.length) val = c[0].rawValue; } catch (e) { }
+        }
+        if (!val && typeof jsQR === 'function' && v.videoWidth) {
+          cv.width = v.videoWidth; cv.height = v.videoHeight;
+          ctx.drawImage(v, 0, 0, cv.width, cv.height);
+          try {
+            const img = ctx.getImageData(0, 0, cv.width, cv.height);
+            const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+            if (r && r.data) val = r.data;
+          } catch (e) { }
+        }
+      }
+      if (val) { addCode(val); stop(); return; }
+      setTimeout(tick, 320);
+    };
+    tick();
   };
 
   document.getElementById('prep-save').onclick = async () => {
