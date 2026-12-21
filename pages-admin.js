@@ -188,13 +188,24 @@ async function reportStock(box) {
 
 async function reportProfit(box, p) {
   const d = await rpc('api_profit', { p_from: p.from, p_to: p.to });
-  box.innerHTML = `<div class="card"><div class="grid g4">
+  box.innerHTML = `<div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-profit">طباعة الأرباح</button></div>
+  <div class="card"><div class="grid g4">
     <div class="stat"><div class="lbl">المبيعات</div><div class="val">${money(d.revenue)}</div></div>
     <div class="stat o"><div class="lbl">التكلفة</div><div class="val">${money(d.cost)}</div></div>
     <div class="stat g"><div class="lbl">الربح</div><div class="val">${money(d.profit)}</div></div>
     <div class="stat m"><div class="lbl">هامش الربح</div><div class="val">${pct(d.margin)}</div></div>
   </div>
   <div class="tiny muted" style="margin-top:10px">التكلفة محسوبة من سعر تكلفة الصنف المسجَّل. الأصناف اللي بدون تكلفة تظهر بتكلفة صفر.</div></div>`;
+  const pb = document.getElementById('pr-profit');
+  if (pb) pb.onclick = () => printDocs([docHTML({
+    title: 'تقرير الأرباح',
+    subtitle: 'من ' + fmtDate(p.from) + ' إلى ' + fmtDate(p.to),
+    head: ['البيان', 'القيمة'],
+    align: ['d', 'n'],
+    rows: [['المبيعات', money(d.revenue)], ['التكلفة', money(d.cost)],
+      ['الربح', money(d.profit)], ['هامش الربح', pct(d.margin)]],
+    foot: ['الربح', money(d.profit)]
+  })]);
 }
 
 /* ---------------- staff ---------------- */
