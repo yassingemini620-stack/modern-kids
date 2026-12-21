@@ -11,7 +11,7 @@ async function customersPage(view) {
   <div class="page-title">العملاء
     <div class="sp">${can('customers.create') ? '<button class="btn" id="add">+ عميل</button>' : ''}</div>
   </div>
-  <div class="search"><input class="inp" id="q" placeholder="ابحث بالاسم أو المحل أو التليفون" value="${esc(q)}"></div>
+  ${searchInput('q', 'ابحث بالاسم أو المحل أو التليفون أو الكود', q)}
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>العميل</th><th>التليفون</th><th>المبيعات</th><th>المحصّل</th><th>الرصيد</th></tr>
     ${(rows || []).map(r => `<tr>
@@ -24,8 +24,7 @@ async function customersPage(view) {
     </tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا عملاء</div></td></tr>'}
   </table></div></div>
   <div class="tiny muted">${intf((rows || []).length)} عميل — إجمالي المديونية: <b>${money(debt)}</b></div>`;
-  const inp = document.getElementById('q');
-  let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.app._q_cust = inp.value.trim(); route(); }, 350); };
+  onSearch('q', v => { S.app._q_cust = v; return customersPage(view); });
   const add = document.getElementById('add');
   if (add) add.onclick = () => customerForm(null);
 }
@@ -212,7 +211,10 @@ async function reportProfit(box, p) {
 PAGES.staff = (view, id) => (id ? staffPerms(view, id) : staffList(view));
 
 async function staffList(view) {
-  const rows = await sel('staff', 'select=id,name,phone,job_title,is_admin,active,last_login_at&order=name.asc');
+  const q = S.app._q_staff || '';
+  let sp = 'staff?select=id,name,phone,job_title,is_admin,active,last_login_at&order=name.asc&limit=' + LIST_LIMIT;
+  if (q) sp += `&or=(name.ilike.*${enc(q)}*,job_title.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*)`;
+  const rows = await sel(sp);
   const perms = await sel('staff_permissions', 'select=staff_id,perm&limit=5000');
   const counts = {};
   (perms || []).forEach(p => counts[p.staff_id] = (counts[p.staff_id] || 0) + 1);
@@ -221,6 +223,7 @@ async function staffList(view) {
   <div class="page-title">الموظفون
     <div class="sp">${can('staff.manage') ? '<button class="btn" id="add">+ موظف</button>' : ''}</div>
   </div>
+  ${searchInput('q', 'ابحث باسم الموظف أو الوظيفة', q)}
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>الاسم</th><th>الوظيفة</th><th>الصلاحيات</th><th>آخر دخول</th><th></th></tr>
     ${(rows || []).map(s => `<tr>
@@ -234,6 +237,7 @@ async function staffList(view) {
       </td></tr>`).join('')}
   </table></div></div>
   <div class="tiny muted">كل موظف بيدخل باسمه وكلمة سر من ٤ أرقام، وأنت بتحدد له كل صلاحية لوحدها.</div>`;
+  onSearch('q', v => { S.app._q_staff = v; return staffList(view); });
   const add = document.getElementById('add');
   if (add) add.onclick = () => staffForm(null);
 }
