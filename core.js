@@ -164,6 +164,49 @@ function onSearch(id, run) {
     }, 260);
   };
 }
+
+/* ---------- live search (typeahead) ---------- */
+function taHTML(inputId, resId, ph, val) {
+  return `<div class="search"><input class="inp" id="${inputId}" placeholder="${ph}" value="${esc(val || '')}" autocomplete="off"></div>
+  <div id="${resId}" class="ta-box" style="display:none"></div>`;
+}
+function bindTA(o) {
+  const inp = document.getElementById(o.inputId);
+  const box = document.getElementById(o.resId);
+  if (!inp || !box) return null;
+  let t, seq = 0;
+  const list = () => (o.listId ? document.getElementById(o.listId) : null);
+  const hide = () => {
+    box.style.display = 'none'; box.innerHTML = '';
+    const l = list(); if (l) l.style.display = '';
+  };
+  const show = html => {
+    box.innerHTML = html; box.style.display = '';
+    const l = list(); if (l) l.style.display = 'none';
+  };
+  inp.oninput = () => {
+    const q = inp.value.trim();
+    if (!q) { seq++; hide(); return; }
+    clearTimeout(t);
+    const my = ++seq;
+    t = setTimeout(async () => {
+      try {
+        const rows = await o.fetch(q);
+        if (my !== seq) return;
+        if (!rows || !rows.length) {
+          show('<div class="card" style="margin:0;padding:14px"><div class="small muted">لا يوجد مطابق لـ «' + esc(q) + '»</div></div>');
+          return;
+        }
+        show(rows.map((r, i) => '<div class="ta-row" data-i="' + i + '">' + o.row(r) + '</div>').join(''));
+        box.querySelectorAll('.ta-row').forEach(el => {
+          el.onclick = () => { const r = rows[+el.dataset.i]; o.pick(r, { inp, hide }); };
+        });
+      } catch (e) { err(e); }
+    }, 230);
+  };
+  inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; seq++; hide(); } };
+  return { hide, box };
+}
 async function customersList(q) {
   let path = 'v_customer_balances?select=*&order=name.asc&limit=' + LIST_LIMIT;
   if (q) path = 'v_customer_balances?select=*&order=name.asc&limit=15&or=(name.ilike.*' + enc(q) + '*,shop_name.ilike.*' + enc(q) + '*,phone.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*)';
