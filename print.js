@@ -203,3 +203,25 @@ function printDocs(htmls) {
   setTimeout(() => { window.print(); }, 60);
 }
 window.addEventListener('afterprint', () => { document.getElementById('print-area').innerHTML = ''; });
+
+/* generic A4 report document */
+function docHTML(o) {
+  const head = (o.head || []).map((h, i) => `<th${o.align && o.align[i] === 'n' ? ' class="n"' : ''}>${esc(h)}</th>`).join('');
+  const rows = (o.rows || []).map(r => `<tr>${r.map((c, i) =>
+    `<td class="${o.align && o.align[i] === 'n' ? 'n' : (o.align && o.align[i] === 'd' ? 'desc' : '')}">${c == null ? '' : c}</td>`).join('')}</tr>`).join('');
+  const foot = o.foot ? `<tr class="sum">${o.foot.map((c, i) =>
+    `<td class="${o.align && o.align[i] === 'n' ? 'n' : 'desc'}">${c == null ? '' : c}</td>`).join('')}</tr>` : '';
+  return `<div class="pk pk-page">
+    ${pkHead()}
+    <div class="pk-title">${esc(o.title || '')}</div>
+    ${o.subtitle ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-bottom:2mm">${o.subtitle}</div>` : ''}
+    ${(o.meta || []).length ? `<table class="pk-meta"><tr>${o.meta.map((m, i) =>
+      `<td class="${i === 0 ? 'r' : i === o.meta.length - 1 ? 'l' : 'c'}">${m}</td>`).join('')}</tr></table>` : ''}
+    <table class="pk-vt"><tr>${head}</tr>${rows}${foot}</table>
+    ${o.note ? `<div style="font-size:8.5pt;color:#555;margin-top:2mm">${esc(o.note)}</div>` : ''}
+    ${pkFoot(1, 1)}
+  </div>`;
+}
+function printBtn(label, fn, cls) {
+  return `<button class="btn ${cls || 'ghost'} sm no-print" data-printbtn="1">${label}</button>`;
+}
