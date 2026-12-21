@@ -261,7 +261,7 @@ async function invoiceEditor(view, kind) {
   const cs = document.getElementById('cust-search');
   const resBox = document.getElementById('cust-results');
   const selBox = document.getElementById('cust-selected');
-  let stimer;
+  let stimer; let seq = 0;
   const dirOf = b => b > 0.004 ? { c: 'r', l: 'عليه', t: 'مديونية على العميل' }
     : b < -0.004 ? { c: 'g', l: 'له', t: 'رصيد للعميل عندنا' }
       : { c: 'm', l: 'لا شيء', t: 'الحساب مسدد بالكامل' };
@@ -285,6 +285,7 @@ async function invoiceEditor(view, kind) {
       </div></div>`;
   }
   function pick(c) {
+    seq++;
     st.customer_id = c.id;
     cs.value = c.name;
     resBox.style.display = 'none';
@@ -320,9 +321,11 @@ async function invoiceEditor(view, kind) {
     st.customer_id = '';
     selBox.innerHTML = '';
     if (q.length < 2) { resBox.style.display = 'none'; return; }
+    const my = ++seq;
     stimer = setTimeout(async () => {
       try {
         const list = await customersList(q);
+        if (my !== seq) return;
         if (list.length === 1 && q.length >= 3) { pick(list[0]); return; }
         showResults(list, q);
       } catch (e) { err(e); }
