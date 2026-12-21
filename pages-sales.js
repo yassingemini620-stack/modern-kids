@@ -367,19 +367,9 @@ async function invoiceEditor(view, kind) {
     const bal = Number(c.balance || 0);
     const d = dirOf(bal);
     selBox.innerHTML = `<div class="card" style="margin:0;padding:12px;border:1.5px solid var(--blue)">
-      <div class="row" style="justify-content:space-between;gap:12px">
-        <div style="min-width:0">
-          <b>${esc(c.name)}</b>${c.shop_name ? ' — ' + esc(c.shop_name) : ''}
-          <div class="tiny muted">${esc(c.address || '')}${c.phone ? ' — ' + esc(c.phone) : ''}</div>
-          <div class="tiny muted">كود: ${esc(c.code || c.legacy_code || '—')}</div>
-        </div>
-        <div style="text-align:center;flex:0 0 auto">
-          <div class="tiny muted">الرصيد السابق</div>
-          <div style="font-size:20px;font-weight:800;line-height:1.2">${money(Math.abs(bal))}</div>
-          <span class="pill ${d.c}" style="font-size:13px">${d.l}</span>
-          <div class="tiny muted">${d.t}</div>
-        </div>
-      </div></div>`;
+      <b>${esc(c.name)}</b>${c.shop_name ? ' — ' + esc(c.shop_name) : ''}
+      <div class="tiny muted">${esc(c.address || '')}${c.phone ? ' — ' + esc(c.phone) : ''}</div>
+      <div class="tiny muted">كود: ${esc(c.code || c.legacy_code || '—')}</div></div>`;
   }
   function pick(c) {
     seq++;
@@ -406,9 +396,7 @@ async function invoiceEditor(view, kind) {
         const bal = Number(c.balance || 0); const d = dirOf(bal);
         return `<div class="row" data-pick="${c.id}" style="padding:10px 12px;border-bottom:1px solid #f0f4f7;cursor:pointer;justify-content:space-between;gap:10px">
           <div style="min-width:0"><b>${esc(c.name)}</b>${c.shop_name ? ' — ' + esc(c.shop_name) : ''}
-            <div class="tiny muted">${esc(c.phone || '')} ${esc(c.address || '')}</div></div>
-          <div style="text-align:center;flex:0 0 auto"><span class="pill ${d.c}">${d.l}</span>
-            <div class="tiny mono">${money(Math.abs(bal))}</div></div></div>`;
+            <div class="tiny muted">${esc(c.phone || '')} ${esc(c.address || '')}</div></div></div>`;
       }).join('')}</div>`;
     resBox.style.display = '';
     resBox.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => {
