@@ -25,7 +25,6 @@ PAGES.prepare = async function (view) {
       <tr><th>الكود</th><th>الصنف</th><th style="width:14%">الكمية</th><th style="width:22%">المتاح</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
     <div class="grid g2" style="margin-top:10px">
-      <div class="field"><label>العميل</label>
       ${customerPickerHTML('prck', 'العميل')}
       <div class="field"><label>ملاحظة</label><input class="inp" id="prep-note" placeholder="اختياري"></div>
     </div>
