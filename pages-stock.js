@@ -93,9 +93,13 @@ function itemForm(item) {
       <div class="field"><label>كود التصميم الأساسي</label><input class="inp" id="i-base" value="${esc(it.base_code || '')}" placeholder="1000"></div>
     </div>
     <div class="field"><label>الاسم / الوصف *</label><input class="inp" id="i-name" value="${esc(it.name || '')}" placeholder="جاكت وتربروف وسط أولادي"></div>
-    <div class="grid g3">
+    <div class="grid g4">
       <div class="field"><label>اللون</label><input class="inp" id="i-colour" value="${esc(it.colour || '')}"></div>
       <div class="field"><label>المقاس</label><input class="inp" id="i-size" value="${esc(it.size || '')}"></div>
+      <div class="field"><label>التصنيف</label><select class="inp" id="i-cat">
+        ${['بيبى', 'وسط', 'محير'].map(c => `<option value="${c}" ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+        <option value="" ${!['بيبى', 'وسط', 'محير'].includes(it.category || '') ? 'selected' : ''}>بدون تصنيف</option></select></div>
+
       <div class="field"><label>التقسيم</label><select class="inp" id="i-grade">
         ${['سري', 'ديفو', 'كسر'].map(g => `<option ${it.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
     </div>
@@ -111,9 +115,6 @@ function itemForm(item) {
     </div>
     <div class="grid g3">
       <div class="field"><label>حد التنبيه</label><input class="inp" id="i-min" inputmode="decimal" value="${it.min_qty || 0}"></div>
-      <div class="field"><label>التصنيف</label><select class="inp" id="i-cat">
-        ${['بيبى', 'وسط', 'محير'].map(c => `<option value="${c}" ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-        <option value="" ${!['بيبى', 'وسط', 'محير'].includes(it.category || '') ? 'selected' : ''}>بدون تصنيف</option></select></div>
       <div class="field"><label>الباركود</label><input class="inp" id="i-bar" value="${esc(it.barcode || '')}"></div>
     </div>
     ${item ? '' : `<div class="field"><label>رصيد افتتاحي (اختياري)</label><input class="inp" id="i-qty" inputmode="decimal" value="0"></div>`}
