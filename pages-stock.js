@@ -13,7 +13,7 @@ PAGES.items = async function (view) {
     </div>
   </div>
   ${taHTML('ta-item', 'ta-item-res', 'ابحث بكود الصنف أو اسمه أو اللون', q)}
-  ${rows.length ? `<div id="item-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  ${rows.length ? `<div id="item-list"><div class="card only-desktop" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>الكود</th><th>الصنف</th><th class="hide-sm">اللون</th><th>المخزون</th>${showCost ? '<th class="hide-sm">التكلفة</th>' : ''}<th>سعر الجملة</th><th></th></tr>
     ${rows.map(i => `<tr>
       <td class="tiny mono"><b>${esc(i.code)}</b>${i.base_code ? `<div class="tiny muted">${esc(i.base_code)}</div>` : ''}</td>
@@ -26,7 +26,27 @@ PAGES.items = async function (view) {
       <td class="row" style="gap:4px">${can('items.edit') ? `<button class="btn sm ghost" data-edit="${i.id}" style="white-space:nowrap">✎<span class="hide-sm"> تعديل</span></button>` : ''}
         ${can('inventory.move') ? `<button class="btn sm line" data-move="${i.id}" style="white-space:nowrap">⇄<span class="hide-sm"> حركة</span></button>` : ''}</td>
     </tr>`).join('')}
-  </table></div></div></div>` : `
+  </table></div></div>
+  <div class="only-phone">${rows.map(i => `<div class="icard">
+    <div class="icard-top">
+      <div><b class="mono" style="font-size:15px">${esc(i.code)}</b>${i.base_code ? `<span class="tiny muted"> ${esc(i.base_code)}</span>` : ''}</div>
+      <div>${i.colour ? `<span class="pill b">${esc(i.colour)}</span>` : '<span class="tiny muted">بدون لون</span>'}</div>
+    </div>
+    <div class="icard-name">${esc(i.name)}</div>
+    <div class="icard-foot">
+      <div class="tiny muted">${esc(i.category || '')}</div>
+      <div class="icard-nums">
+        <span><span class="tiny muted">مخزون</span> <b>${nf(i.stock_qty, 0)}</b></span>
+        <span><span class="tiny muted">جملة</span> <b>${money(i.wholesale_price)}</b></span>
+        ${i.pack_label ? `<span class="tiny muted">ثري ${esc(i.pack_label)}</span>` : ''}
+      </div>
+    </div>
+    ${i.min_qty && i.stock_qty <= i.min_qty ? '<div style="margin-top:4px"><span class="pill r">تحت الحد</span></div>' : ''}
+    <div class="row" style="gap:6px;margin-top:8px">
+      ${can('items.edit') ? `<button class="btn sm ghost" data-edit="${i.id}">تعديل</button>` : ''}
+      ${can('inventory.move') ? `<button class="btn sm line" data-move="${i.id}">حركة</button>` : ''}
+    </div>
+  </div>`).join('')}</div></div>` : `
   <div class="card" style="text-align:center;padding:34px 18px">
     <div style="font-size:38px">📦</div>
     <h3 style="justify-content:center;margin-top:8px">مكان الأصناف جاهز</h3>
