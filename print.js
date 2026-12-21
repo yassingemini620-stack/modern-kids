@@ -14,6 +14,8 @@ const PRINT_CSS = `
 .pk-meta td.l{text-align:left;width:25%}
 .pk-meta b{font-weight:700}
 .pk-tbl{width:100%;border-collapse:collapse;font-size:9pt}
+.pk-tbl thead,.pk-vt thead{display:table-header-group}
+.pk-tbl tr,.pk-vt tr{page-break-inside:avoid}
 .pk-tbl th,.pk-tbl td{border:1px solid #333;padding:1.5mm 1.5mm;text-align:center;vertical-align:middle}
 .pk-tbl th{background:#f2f2f2;font-size:8.6pt;font-weight:700}
 .pk-tbl td.desc{text-align:right;font-size:9pt}
@@ -166,7 +168,7 @@ function invoiceHTML(inv, lines, cust, o) {
     ${pkHead()}
     <div class="pk-title">${title} <b>${arNum(inv.number)}</b></div>
     ${meta}
-    <table class="pk-tbl">${head}${rows}</table>
+    <table class="pk-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>
     ${totalBlock}
     <div class="pk-sign"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
     ${pkFoot(1, 1)}
@@ -215,7 +217,7 @@ function docHTML(o) {
     ${o.subtitle ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-bottom:2mm">${o.subtitle}</div>` : ''}
     ${(o.meta || []).length ? `<table class="pk-meta"><tr>${o.meta.map((m, i) =>
       `<td class="${i === 0 ? 'r' : i === o.meta.length - 1 ? 'l' : 'c'}">${m}</td>`).join('')}</tr></table>` : ''}
-    <table class="pk-vt"><tr>${head}</tr>${rows}${foot}</table>
+    <table class="pk-vt"><thead><tr>${head}</tr></thead><tbody>${rows}${foot}</tbody></table>
     ${o.note ? `<div style="font-size:8.5pt;color:#555;margin-top:2mm">${esc(o.note)}</div>` : ''}
     ${pkFoot(1, 1)}
   </div>`;
