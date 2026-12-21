@@ -11,8 +11,8 @@ async function customersPage(view) {
   <div class="page-title">العملاء
     <div class="sp">${can('customers.create') ? '<button class="btn" id="add">+ عميل</button>' : ''}</div>
   </div>
-  ${searchInput('q', 'ابحث بالاسم أو المحل أو التليفون أو الكود', q)}
-  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  ${taHTML('ta-cust', 'ta-cust-res', 'ابحث بالاسم أو المحل أو التليفون - النتائج تظهر وأنت بتكتب', q)}
+  <div id="cust-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>العميل</th><th>التليفون</th><th>المبيعات</th><th>المحصّل</th><th>الرصيد</th></tr>
     ${(rows || []).map(r => `<tr>
       <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
@@ -22,9 +22,9 @@ async function customersPage(view) {
       <td class="n">${money(r.collected_total)}</td>
       <td class="n"><b style="color:${Number(r.balance) > 0 ? 'var(--bad)' : 'inherit'}">${money(r.balance)}</b></td>
     </tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا عملاء</div></td></tr>'}
-  </table></div></div>
+  </table></div></div></div>
   <div class="tiny muted">${intf((rows || []).length)} عميل — إجمالي المديونية: <b>${money(debt)}</b></div>`;
-  onSearch('q', v => { S.app._q_cust = v; return customersPage(view); });
+  bindTA(Object.assign({}, TA.customers));
   const add = document.getElementById('add');
   if (add) add.onclick = () => customerForm(null);
 }
@@ -223,8 +223,8 @@ async function staffList(view) {
   <div class="page-title">الموظفون
     <div class="sp">${can('staff.manage') ? '<button class="btn" id="add">+ موظف</button>' : ''}</div>
   </div>
-  ${searchInput('q', 'ابحث باسم الموظف أو الوظيفة', q)}
-  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  ${taHTML('ta-staff', 'ta-staff-res', 'ابحث باسم الموظف أو الوظيفة', q)}
+  <div id="staff-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>الاسم</th><th>الوظيفة</th><th>الصلاحيات</th><th>آخر دخول</th><th></th></tr>
     ${(rows || []).map(s => `<tr>
       <td><b>${esc(s.name)}</b>${s.active ? '' : ' <span class="pill m">موقوف</span>'}
@@ -235,9 +235,9 @@ async function staffList(view) {
       <td class="row" style="gap:4px">
         ${can('staff.manage') ? `<a class="btn sm ghost" href="#/staff/${s.id}">الصلاحيات</a>` : ''}
       </td></tr>`).join('')}
-  </table></div></div>
+  </table></div></div></div>
   <div class="tiny muted">كل موظف بيدخل باسمه وكلمة سر من ٤ أرقام، وأنت بتحدد له كل صلاحية لوحدها.</div>`;
-  onSearch('q', v => { S.app._q_staff = v; return staffList(view); });
+  bindTA(Object.assign({}, TA.staff));
   const add = document.getElementById('add');
   if (add) add.onclick = () => staffForm(null);
 }
