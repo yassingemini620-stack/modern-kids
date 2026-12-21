@@ -151,7 +151,8 @@ const PAIR_CSS = `
 .pk-pair .pk-meta td{padding:0.6mm 0.9mm}
 .pk-pair .pk-tbl{font-size:6.1pt}
 .pk-pair .pk-tbl th{font-size:5.7pt;padding:0.5mm .3mm}
-.pk-pair .pk-tbl td{padding:0.6mm .4mm;line-height:1.12}
+.pk-pair .pk-tbl td{padding:0.6mm .4mm;line-height:1.12;height:8.6mm}
+.pk-pair .pk-tbl tr.sum td{height:auto}
 .pk-pair .pk-tbl td.desc{font-size:6.1pt}
 .pk-pair .pk-qty{font-size:6.8pt;margin:0.6mm 0}
 .pk-pair .pk-words{font-size:6.6pt;margin:0.6mm 0 1mm}
