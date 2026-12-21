@@ -551,7 +551,6 @@ async function paymentForm(view) {
     <div class="sp"><a class="btn ghost" href="#/payments">رجوع</a></div>
   </div>
   <div class="card">
-    <div class="field"><label>العميل</label>
     ${customerPickerHTML('pck', 'العميل')}
     <div class="grid g2">
       <div class="field"><label>المبلغ</label><input class="inp" id="p-amt" inputmode="decimal" placeholder="0.00"></div>
