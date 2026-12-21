@@ -1,0 +1,146 @@
+/* ===== preparation (QR scan → reserve stock) ===== */
+PAGES.prepare = async function (view) {
+  if (!can('inventory.move')) { view.innerHTML = '<div class="empty">لا تملك صلاحية</div>'; return; }
+  const items = await itemsList('');
+  const map = {};
+  items.forEach(i => { map[String(i.code).trim()] = i; if (i.barcode) map[String(i.barcode).trim()] = i; });
+  const lines = [];
+  view.innerHTML = `
+  <div class="page-title">تحضير طلب
+    <div class="sp"><a class="btn ghost" href="#/inventory">المخزن</a></div>
+  </div>
+  <div class="card">
+    <div class="search" style="margin-bottom:6px">
+      <input class="inp" id="scan" inputmode="text" placeholder="امسح كود الموديل بالكاميرا أو اكتبه" autocomplete="off">
+      <button class="btn" id="cam">📷</button>
+    </div>
+    <div class="tiny muted" id="hint">الكود اللي بتقراه الكاميرا أو القارئ هو كود الموديل نفسه. الحجز بينقص من المتاح فورًا.</div>
+    <video id="camview" class="hidden" style="width:100%;border-radius:12px;margin-top:8px" playsinline muted></video>
+  </div>
+  <div class="card">
+    <h3>الكميات المحجوزة</h3>
+    <div class="tbl-wrap"><table class="lines" id="pl"><thead>
+      <tr><th>الكود</th><th>الصنف</th><th style="width:14%">الكمية</th><th style="width:22%">المتاح</th><th style="width:34px"></th></tr>
+    </thead><tbody></tbody></table></div>
+    <div class="field" style="margin-top:10px"><label>ملاحظة / اسم العميل</label><input class="inp" id="prep-note" placeholder="مثال: طلب عميل — أحمد منصور"></div>
+    <div class="row"><button class="btn" id="prep-save">حجز</button>
+      <button class="btn ghost" id="prep-clear">مسح</button></div>
+  </div>
+  <div class="card"><h3>حجوزات قائمة</h3><div id="preps"><div class="empty">…</div></div></div>`;
+
+  const tb = view.querySelector('#pl tbody');
+  const draw = () => {
+    tb.innerHTML = lines.map((l, i) => `<tr data-i="${i}">
+      <td class="tiny mono">${esc(l.code)}</td>
+      <td>${esc(l.name)}${l.colour ? '<div class="tiny muted">' + esc(l.colour) + '</div>' : ''}</td>
+      <td class="n"><input data-f="qty" inputmode="numeric" value="${l.qty}"></td>
+      <td class="n tiny">${nf(l.available, 0)}</td>
+      <td><button class="del" data-del="${i}">×</button></td></tr>`).join('') ||
+      '<tr><td colspan="5"><div class="empty">امسح كود صنف لتبدأ</div></td></tr>';
+  };
+  const addCode = code => {
+    const c = String(code || '').trim();
+    if (!c) return;
+    const it = map[c];
+    if (!it) { bad('الكود ' + c + ' غير موجود في الأصناف'); return; }
+    const ex = lines.find(l => l.item_id === it.id);
+    if (ex) ex.qty += 1;
+    else lines.push({ item_id: it.id, code: it.code, name: it.name, colour: it.colour, qty: 1, available: it.qty_available });
+    draw(); ok(it.code + ' — ' + it.name);
+  };
+  const scan = document.getElementById('scan');
+  scan.onkeydown = e => { if (e.key === 'Enter') { addCode(scan.value); scan.value = ''; } };
+  tb.addEventListener('input', e => {
+    const tr = e.target.closest('tr'); if (!tr || e.target.dataset.f !== 'qty') return;
+    lines[+tr.dataset.i].qty = Math.max(1, Number(e.target.value) || 1);
+  });
+  tb.addEventListener('click', e => { const d = e.target.dataset.del; if (d != null) { lines.splice(+d, 1); draw(); } });
+  document.getElementById('prep-clear').onclick = () => { lines.length = 0; draw(); };
+
+  document.getElementById('cam').onclick = async () => {
+    const v = document.getElementById('camview');
+    if (!('BarcodeDetector' in window)) { bad('المتصفح لا يدعم قراءة الكاميرا — استخدم قارئ باركود أو اكتب الكود'); return; }
+    try {
+      const det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] });
+      const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      v.srcObject = st; v.classList.remove('hidden'); await v.play();
+      const loop = async () => {
+        if (v.classList.contains('hidden')) return;
+        try {
+          const codes = await det.detect(v);
+          if (codes && codes.length) { addCode(codes[0].rawValue); }
+        } catch (e) { }
+        setTimeout(loop, 700);
+      };
+      loop();
+    } catch (e) { bad('تعذر فتح الكاميرا'); }
+  };
+
+  document.getElementById('prep-save').onclick = async () => {
+    if (!lines.length) { bad('لا يوجد أصناف'); return; }
+    try {
+      await rpc('api_prepare_save', {
+        p: { note: document.getElementById('prep-note').value || 'حجز تحضير طلب',
+             lines: lines.map(l => ({ item_id: l.item_id, qty: l.qty })) }
+      });
+      ok('تم الحجز — الكميات اتخصمت من المتاح');
+      route();
+    } catch (e) { err(e); }
+  };
+
+  const preps = await rpc('api_prepare_list');
+  const box = document.getElementById('preps');
+  box.innerHTML = (preps || []).length ? `<div class="tbl-wrap"><table class="tbl">
+    <tr><th>الملاحظة</th><th>الأصناف</th><th>القطع</th><th>الوقت</th><th></th></tr>
+    ${preps.map(p => `<tr><td>${esc(p.note || '')}</td><td class="tiny">${esc(p.codes || '')}</td>
+      <td class="n">${nf(p.qty, 0)}</td><td class="tiny">${fmtDate(p.at)}</td>
+      <td><button class="btn sm ghost" data-rel="${p.ref_id}">فك الحجز</button></td></tr>`).join('')}
+  </table></div>` : '<div class="empty">لا حجوزات</div>';
+  box.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => confirmBox('فك الحجز', 'ترجع الكميات للمتاح؟', async () => {
+    try { await rpc('api_prepare_release', { p_ref: b.dataset.rel }); ok('تم فك الحجز'); route(); } catch (e) { err(e); }
+  }, 'فك'));
+  draw();
+};
+
+/* QR labels for model codes */
+async function ensureQR() {
+  if (window.QRCode) return true;
+  return new Promise(res => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js';
+    s.onload = () => res(!!window.QRCode);
+    s.onerror = () => res(false);
+    document.head.appendChild(s);
+  });
+}
+PAGES.qr = async function (view) {
+  const rows = await itemsList('');
+  if (!rows.length) { view.innerHTML = '<div class="empty">لا أصناف — أضف الأصناف أولًا</div>'; return; }
+  view.innerHTML = `
+  <div class="page-title">QR للموديلات
+    <div class="sp"><button class="btn" id="go">طباعة الملصقات</button></div>
+  </div>
+  <div class="card"><p class="small muted">كل ملصق فيه QR بكود الموديل نفسه — يتقرأ بأي قارئ، ويُستخدم في شاشة تحضير الطلب.</p>
+    <div class="labels">${rows.slice(0, 60).map(i => `<div class="label">
+      <div class="t">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
+      <div class="c">${esc(i.code)}</div>
+      <div class="p">${money(i.wholesale_price)}</div></div>`).join('')}</div>
+  </div>`;
+  document.getElementById('go').onclick = async () => {
+    const okLib = await ensureQR();
+    let imgs = {};
+    if (okLib) {
+      for (const i of rows.slice(0, 60)) {
+        try { imgs[i.code] = await window.QRCode.toDataURL(String(i.code), { margin: 1, width: 220 }); } catch (e) { }
+      }
+    }
+    printDocs([`<div class="pk pk-page">
+      <div class="pk-title">ملصقات الموديلات</div>
+      <div class="labels" style="grid-template-columns:repeat(4,1fr)">
+      ${rows.slice(0, 60).map(i => `<div class="label">
+        ${imgs[i.code] ? `<img src="${imgs[i.code]}" style="width:100%;height:26mm;object-fit:contain">` : `<div style="font-size:22pt;font-weight:800">${esc(i.code)}</div>`}
+        <div class="c">${esc(i.code)}</div>
+        <div class="t">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
+      </div>`).join('')}</div></div>`]);
+  };
+};
