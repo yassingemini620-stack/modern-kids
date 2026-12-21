@@ -2,7 +2,7 @@
 const PRINT_CSS = `
 .pk{background:#fff;color:#111;font-family:"Segoe UI",Tahoma,Arial,sans-serif;direction:rtl;padding:6mm 4mm;position:relative;width:100%}
 .pk *{box-sizing:border-box}
-.pk-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2mm}
+.pk-head{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;margin-bottom:2mm}
 .pk-head img{height:22mm}
 .pk-brand{font-size:19pt;font-weight:700;letter-spacing:.5px;color:#1b1b1b}
 .pk-title{text-align:center;font-size:14pt;font-weight:700;margin:1mm 0 2mm}
