@@ -116,7 +116,7 @@ function moveForm(item) {
     <div class="grid g2">
       <div class="field"><label>التقسيم</label><select class="inp" id="m-grade">
         ${['سري', 'ديفو', 'كسر'].map(g => `<option ${item.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
-      <div class="field"><label>التاريخ</label><input type="date" class="inp" id="m-date" value="${todayISO()}"></div>
+      <div class="field"><label>التاريخ</label><input type="text" class="inp" id="m-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
     </div>
     <div class="field"><label>ملاحظات</label><input class="inp" id="m-note"></div>
     <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ الحركة</button></div>`, {
@@ -132,7 +132,7 @@ function moveForm(item) {
             p: {
               item_id: item.id, kind, qty, grade: box.querySelector('#m-grade').value,
               note: box.querySelector('#m-note').value,
-              moved_at: box.querySelector('#m-date').value + 'T' + new Date().toTimeString().slice(0, 8)
+              moved_at: (dISO(box.querySelector('#m-date').value) || todayISO()) + 'T' + new Date().toTimeString().slice(0, 8)
             }
           });
           closeModal(); ok('تم تسجيل الحركة'); route();
@@ -193,7 +193,7 @@ async function stockVoucher(view) {
     <div class="grid g2">
       <div class="field"><label>نوع الحركة</label><select class="inp" id="v-kind">
         <option value="out">منصرف</option><option value="in">وارد</option><option value="return">مرتجع</option></select></div>
-      <div class="field"><label>التاريخ</label><input type="date" class="inp" id="v-date" value="${todayISO()}"></div>
+      <div class="field"><label>التاريخ</label><input type="text" class="inp" id="v-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
     </div>
     <div class="field"><label>الجهة / العميل</label><input class="inp" id="v-party" placeholder="اسم العميل أو المورد"></div>
     <div class="tbl-wrap"><table class="lines" id="vl"><thead>
@@ -231,7 +231,7 @@ async function stockVoucher(view) {
     if (!use.length) { bad('أضف صنفًا'); return; }
     const btn = document.getElementById('v-save'); btn.disabled = true;
     try {
-      const date = document.getElementById('v-date').value;
+      const date = dISO(document.getElementById('v-date').value) || todayISO();
       const kind = document.getElementById('v-kind').value;
       for (const l of use) {
         const it = map[l.code];
@@ -359,7 +359,7 @@ async function orderForm(view, order) {
     <div class="grid g3">
       <div class="field"><label>المحل</label><input class="inp" id="o-shop" value="${esc(order ? order.shop_name || '' : '')}"></div>
       <div class="field"><label>التليفون</label><input class="inp" id="o-phone" value="${esc(order ? order.phone || '' : '')}"></div>
-      <div class="field"><label>التاريخ</label><input type="date" class="inp" id="o-date" value="${order ? order.order_date : todayISO()}"></div>
+      <div class="field"><label>التاريخ</label><input type="text" class="inp" id="o-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(order ? order.order_date : todayISO())}"></div>
     </div>
     <div class="field"><label>العنوان</label><input class="inp" id="o-addr" value="${esc(order ? order.address || '' : '')}"></div>
     <div class="tbl-wrap"><table class="lines" id="ol"><thead><tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%">الكمية</th><th style="width:16%">السعر</th><th style="width:34px"></th></tr></thead><tbody></tbody></table></div>
@@ -414,7 +414,7 @@ async function orderForm(view, order) {
           id: order ? order.id : '', customer_id: c ? c.id : (order ? order.customer_id : ''),
           customer_name: name, shop_name: document.getElementById('o-shop').value,
           phone: document.getElementById('o-phone').value, address: document.getElementById('o-addr').value,
-          order_date: document.getElementById('o-date').value, total: tot,
+          order_date: dISO(document.getElementById('o-date').value) || todayISO(), total: tot,
           deposit: Number(document.getElementById('o-dep').value || 0),
           status: order ? order.status : 'قيد الانتظار',
           lines: lines.filter(l => l.qty > 0).map(l => ({ item_id: l.item_id || '', item_code: l.item_code || l.code, item_desc: l.item_desc || l.name, qty: l.qty, price: l.price }))
