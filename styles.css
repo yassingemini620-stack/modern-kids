@@ -132,6 +132,7 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
 .tbl-wrap td.tiny{white-space:nowrap}
 .tbl-wrap td.n,.tbl-wrap td.n b{white-space:nowrap}
 @media(max-width:420px){.totbox.g3t{grid-template-columns:1fr 1fr}}
+@media(max-width:430px){.tbl-wrap td:first-child{min-width:112px}}
 .totbox .r{display:flex;justify-content:space-between;padding:7px 10px;background:#f7fafc;border-radius:8px;font-size:13.5px}
 .totbox .r b{font-variant-numeric:tabular-nums}
 .totbox .r.big{grid-column:1/-1;background:#e9f7fe;font-size:16px}
