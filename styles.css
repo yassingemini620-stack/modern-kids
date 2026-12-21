@@ -201,6 +201,8 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
 .icard-foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .icard-nums{display:flex;gap:10px;align-items:center;white-space:nowrap;font-size:13px}
 
+.desc-view{display:none}
+
 @media(max-width:430px){
   #lines thead{display:none}
   #lines,#lines tbody{display:block}
@@ -210,4 +212,8 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
   #lines td:last-child{grid-column:3;justify-self:end;align-self:end}
   #lines td .stockhint{font-size:10px}
   #lines td input{width:100%}
+  #lines td.desccell .desc-view{display:block;font-size:13px;line-height:1.4;padding:3px 2px;white-space:normal;word-break:break-word;overflow-wrap:anywhere;min-height:20px}
+  #lines td.desccell input[data-f=item_desc]{display:none}
+  #lines td.desccell.editing .desc-view{display:none}
+  #lines td.desccell.editing input[data-f=item_desc]{display:block}
 }
