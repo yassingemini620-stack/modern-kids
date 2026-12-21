@@ -324,8 +324,9 @@ async function customersList(q) {
   if (q) path = 'v_customer_balances?select=*&order=name.asc&limit=15&or=(name.ilike.*' + enc(q) + '*,shop_name.ilike.*' + enc(q) + '*,phone.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*)';
   return sel(path);
 }
-async function itemsList(q) {
-  let path = 'v_item_stock?select=*&order=name.asc&limit=' + LIST_LIMIT;
+async function itemsList(q, cat, limit) {
+  let path = 'v_item_stock?select=*&order=name.asc&limit=' + (limit || LIST_LIMIT);
+  if (cat) path += '&category=eq.' + enc(cat);
   if (q) path += '&or=(name.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*,barcode.eq.' + enc(q) + '*,colour.ilike.*' + enc(q) + '*)';
   return sel(path);
 }
