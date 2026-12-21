@@ -174,3 +174,11 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
 /* customer history: keep numbers and dates on one line, scroll instead of squeezing */
 .tbl.hist td.n, .tbl.hist td.tiny, .tbl.hist th { white-space: nowrap }
 @media (max-width: 560px) { .tbl.hist { min-width: 620px } }
+
+/* live search results */
+.ta-box { margin-bottom: 10px }
+.ta-row { background:#fff; border:1px solid #e3e8ee; border-radius:12px; padding:10px 12px; margin-bottom:6px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; align-items:center }
+.ta-row:hover, .ta-row:active { border-color: var(--blue); background:#f7fbff }
+.ta-row .ta-main { min-width:0 }
+.ta-row .ta-side { text-align:center; flex:0 0 auto }
+.ta-row b { font-size:15px }
