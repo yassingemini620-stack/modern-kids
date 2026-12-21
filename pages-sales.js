@@ -115,8 +115,8 @@ async function invoiceListPage(view, kind) {
     <div class="sp">${canNew ? `<a class="btn" href="#/${kind === 'return' ? 'returns' : 'invoices'}/new">+ ${kind === 'return' ? 'مرتجع' : 'فاتورة'}</a>` : ''}</div>
   </div>
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-inv">طباعة القائمة</button></div>
-  ${searchInput('q', kind === 'return' ? 'ابحث برقم المرتجع أو العميل أو التليفون' : 'ابحث برقم الفاتورة أو العميل أو التليفون', q)}
-  <div class="card" style="padding:0;overflow:hidden">
+  ${taHTML('ta-inv', 'ta-inv-res', 'ابحث برقم الفاتورة أو اسم العميل أو التليفون', q)}
+  <div id="inv-list"><div class="card" style="padding:0;overflow:hidden">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>رقم</th><th>العميل</th><th>التاريخ</th><th>القطع</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>
       ${(rows || []).map(r => `<tr>
@@ -128,8 +128,8 @@ async function invoiceListPage(view, kind) {
         <td>${r.status === 'void' ? '<span class="pill r">ملغاة</span>' : '<span class="pill g">سارية</span>'}</td>
         <td><a class="btn sm ghost" href="#/invoices/${r.id}">فتح</a></td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">لا يوجد سجل</div></td></tr>'}
     </table></div>
-  </div>`;
-  onSearch('q', v => { S.app['_q_' + kind] = v; return invoiceListPage(view, kind); });
+  </div></div>`;
+  bindTA(taInvoices(kind));
   const pi = document.getElementById('pr-inv');
   if (pi) pi.onclick = () => printDocs([docHTML({
     title: kind === 'return' ? 'المرتجعات' : 'الفواتير',
@@ -508,8 +508,8 @@ async function paymentsList(view) {
     ${[['all', 'الكل'], ['due', 'مستحق قريبًا'], ['pending', 'شيكات معلّقة'], ['collected', 'محصّل']].map(([k, l]) =>
       `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
   </div>
-  ${searchInput('q', 'ابحث بالعميل أو المحل أو التليفون أو رقم الشيك', q)}
-  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  ${taHTML('ta-pay', 'ta-pay-res', 'ابحث بالعميل أو التليفون أو رقم الشيك', q)}
+  <div id="pay-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>العميل</th><th>المبلغ</th><th>النوع</th><th>الاستحقاق</th><th>الحالة</th><th></th></tr>
     ${(rows || []).map(r => `<tr>
       <td>${esc(r.customer_name || '')}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
@@ -521,9 +521,9 @@ async function paymentsList(view) {
           r.status === 'bounced' ? '<span class="pill r">مرتجع</span>' : '<span class="pill m">ملغي</span>'}</td>
       <td>${r.status === 'pending' && can('payments.collect') ? `<button class="btn sm g" data-collect="${r.id}">تحصيل</button>` : ''}</td>
     </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا يوجد سجل</div></td></tr>'}
-  </table></div></div>
+  </table></div></div></div>
   <div class="tiny muted">إجمالي المحصّل في القائمة: <b>${money(sum)}</b></div>`;
-  onSearch('q', v => { S.app._q_pay = v; return paymentsList(view); });
+  bindTA(Object.assign({}, TA.payments));
   const pp = document.getElementById('pr-pay');
   if (pp) pp.onclick = () => printDocs([docHTML({
     title: 'التحصيلات' + (f === 'due' ? ' — المستحق قريبًا' : f === 'pending' ? ' — شيكات معلقة' : f === 'collected' ? ' — المحصل' : ''),
