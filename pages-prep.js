@@ -2,6 +2,7 @@
 PAGES.prepare = async function (view) {
   if (!can('inventory.move')) { view.innerHTML = '<div class="empty">لا تملك صلاحية</div>'; return; }
   const items = await itemsList('');
+  const custs = await customersList('');
   const map = {};
   items.forEach(i => { map[String(i.code).trim()] = i; if (i.barcode) map[String(i.barcode).trim()] = i; });
   const lines = [];
@@ -23,7 +24,13 @@ PAGES.prepare = async function (view) {
     <div class="tbl-wrap"><table class="lines" id="pl"><thead>
       <tr><th>الكود</th><th>الصنف</th><th style="width:14%">الكمية</th><th style="width:22%">المتاح</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
-    <div class="field" style="margin-top:10px"><label>ملاحظة / اسم العميل</label><input class="inp" id="prep-note" placeholder="مثال: طلب عميل — أحمد منصور"></div>
+    <div class="grid g2" style="margin-top:10px">
+      <div class="field"><label>العميل</label>
+        <input class="inp" id="prep-cust" list="prep-custs" placeholder="اكتب اسم العميل">
+        <datalist id="prep-custs">${custs.map(c => `<option value="${esc(c.name)}">${esc(c.shop_name || '')} ${esc(c.phone || '')}</option>`).join('')}</datalist>
+      </div>
+      <div class="field"><label>ملاحظة</label><input class="inp" id="prep-note" placeholder="اختياري"></div>
+    </div>
     <div class="row"><button class="btn" id="prep-save">حجز</button>
       <button class="btn ghost" id="prep-clear">مسح</button></div>
   </div>
@@ -114,6 +121,7 @@ PAGES.prepare = async function (view) {
     try {
       await rpc('api_prepare_save', {
         p: { note: document.getElementById('prep-note').value || 'حجز تحضير طلب',
+             customer_id: (custs.find(x => x.name === document.getElementById('prep-cust').value.trim()) || {}).id || '',
              lines: lines.map(l => ({ item_id: l.item_id, qty: l.qty })) }
       });
       ok('تم الحجز — الكميات اتخصمت من المتاح');
@@ -121,11 +129,14 @@ PAGES.prepare = async function (view) {
     } catch (e) { err(e); }
   };
 
+  const _q = (S.route && S.route.query) || {};
+  if (_q.cust) { const cu = custs.find(x => x.id === _q.cust); if (cu) document.getElementById('prep-cust').value = cu.name; }
+
   const preps = await rpc('api_prepare_list');
   const box = document.getElementById('preps');
   box.innerHTML = (preps || []).length ? `<div class="tbl-wrap"><table class="tbl">
-    <tr><th>الملاحظة</th><th>الأصناف</th><th>القطع</th><th>الوقت</th><th></th></tr>
-    ${preps.map(p => `<tr><td>${esc(p.note || '')}</td><td class="tiny">${esc(p.codes || '')}</td>
+    <tr><th>العميل</th><th>الأصناف</th><th>القطع</th><th>الوقت</th><th></th></tr>
+    ${preps.map(p => `<tr><td>${esc(p.customer_name || p.note || '—')}</td><td class="tiny">${esc(p.codes || '')}</td>
       <td class="n">${nf(p.qty, 0)}</td><td class="tiny">${fmtDate(p.at)}</td>
       <td><button class="btn sm ghost" data-rel="${p.ref_id}">فك الحجز</button></td></tr>`).join('')}
   </table></div>` : '<div class="empty">لا حجوزات</div>';
