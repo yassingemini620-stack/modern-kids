@@ -152,7 +152,7 @@ async function invoiceEditor(view, kind) {
   const itemMap = {};
   items.forEach(i => { itemMap[i.code] = i; if (i.barcode) itemMap[i.barcode] = i; });
   const st = {
-    kind, customer_id: '', lines: [{ item_code: '', item_desc: '', colour: '', qty: 1, price: 0, discount_pct: 0, discount_value: 0 }],
+    kind, customer_id: '', lines: [{ item_code: '', item_desc: '', colour: '', qty: 1, price: 0 }],
     discount: 0, tax: 0, paid: 0, pay_type: 'cash', invoice_date: todayISO(), salesman: S.staff.name, notes: ''
   };
   const canPrice = can('invoices.price') || can('invoices.create');
@@ -180,20 +180,25 @@ async function invoiceEditor(view, kind) {
   <div class="card">
     <h3>الأصناف</h3>
     <div class="tbl-wrap"><table class="lines" id="lines">
-      <thead><tr><th style="width:20%">الكود</th><th>الصنف</th><th style="width:11%">الكمية</th>
-        <th style="width:13%">السعر</th>${canDisc ? '<th style="width:10%">خصم %</th>' : ''}<th style="width:15%">القيمة</th><th style="width:34px"></th></tr></thead>
+      <thead><tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%">الكمية</th>
+        <th style="width:14%">السعر</th><th style="width:16%">القيمة</th><th style="width:34px"></th></tr></thead>
       <tbody></tbody>
     </table></div>
     <button class="btn ghost sm" id="add-line" style="margin-top:8px">+ سطر جديد</button>
     <div class="totbox">
-      <div class="r"><span>الإجمالي</span><b id="t-sub">0.00</b></div>
-      ${canDisc ? `<div class="r"><span>خصم الفاتورة</span><input class="inp" id="t-disc" inputmode="decimal" value="0" style="width:80px;padding:2px 6px;text-align:left"></div>` : ''}
+      <div class="r"><span>إجمالي القطع</span><b id="t-pieces">0</b></div>
+      <div class="r"><span>الإجمالي قبل الخصم</span><b id="t-sub">0.00</b></div>
+      ${canDisc ? `<div class="r"><span>خصم %</span><input class="inp" id="t-discpct" inputmode="decimal" value="0" style="width:80px;padding:2px 6px;text-align:left"></div>
+      <div class="r"><span>خصم مبلغ</span><input class="inp" id="t-disc" inputmode="decimal" value="0" style="width:80px;padding:2px 6px;text-align:left"></div>` : ''}
       <div class="r"><span>المدفوع الآن</span><input class="inp" id="t-paid" inputmode="decimal" value="0" style="width:80px;padding:2px 6px;text-align:left"></div>
       <div class="r"><span>طريقة الدفع</span>
-        <select class="inp" id="t-paytype" style="width:110px;padding:2px 6px"><option value="cash">نقدي</option><option value="cheque">شيك</option><option value="transfer">تحويل</option></select></div>
+        <select class="inp" id="t-paytype" style="width:110px;padding:2px 6px"><option value="credit" selected>آجل</option><option value="cash">نقدي</option><option value="cheque">شيك</option></select></div>
       <div class="r big"><span>الصافي</span><b id="t-total">0.00</b></div>
     </div>
-    <button class="btn wide" id="save" style="margin-top:12px">حفظ ${kind === 'return' ? 'المرتجع' : 'الفاتورة'}</button>
+    <div class="row" style="margin-top:12px;gap:8px">
+      <button class="btn" id="save">حفظ ${kind === 'return' ? 'المرتجع' : 'الفاتورة'}</button>
+      <button class="btn o" id="save-print">حفظ وطباعة</button>
+    </div>
   </div>`;
 
   const tb = view.querySelector('#lines tbody');
@@ -208,26 +213,78 @@ async function invoiceEditor(view, kind) {
         ${stock !== null ? `<div class="stockhint">المتاح بعد الحجز: ${nf(stock, 0)}</div>` : ''}</td>
       <td class="n"><input data-f="qty" inputmode="decimal" value="${l.qty}"></td>
       <td class="n"><input data-f="price" inputmode="decimal" value="${l.price}" ${canPrice ? '' : 'disabled'}></td>
-      ${canDisc ? `<td class="n"><input data-f="discount_pct" inputmode="decimal" value="${l.discount_pct}"></td>` : ''}
       <td class="n"><b class="line-tot">0.00</b></td>
       <td><button class="del" data-del="${i}">×</button></td></tr>`;
     }).join('');
     recalc();
   }
   function recalc() {
-    let sub = 0;
+    let sub = 0, pieces = 0;
     tb.querySelectorAll('tr').forEach(tr => {
       const i = +tr.dataset.i, l = st.lines[i];
-      const q = Number(l.qty) || 0, p = Number(l.price) || 0, d = Number(l.discount_pct) || 0;
-      const tot = Math.round((q * p * (1 - d / 100)) * 100) / 100;
-      l.line_total = tot; sub += tot;
+      const q = Number(l.qty) || 0, p = Number(l.price) || 0;
+      const tot = Math.round((q * p) * 100) / 100;
+      l.line_total = tot; sub += tot; pieces += q;
       tr.querySelector('.line-tot').textContent = money(tot);
     });
     st.discount = Number((document.getElementById('t-disc') || {}).value || 0);
+    if (st.discount > sub) st.discount = sub;
+    const pctEl = document.getElementById('t-discpct');
+    if (pctEl) st.discount_pct = Number(pctEl.value || 0);
     const total = Math.round((sub - st.discount + Number(st.tax || 0)) * 100) / 100;
     document.getElementById('t-sub').textContent = money(sub);
+    document.getElementById('t-pieces').textContent = nf(pieces, 0);
     document.getElementById('t-total').textContent = money(total);
     st.subtotal = sub; st.total = total;
+  }
+  function syncDisc(from) {
+    const sub = st.subtotal || 0;
+    const pctEl = document.getElementById('t-discpct'), amtEl = document.getElementById('t-disc');
+    if (!pctEl || !amtEl) return;
+    if (from === 'pct') {
+      const p = Math.max(0, Math.min(100, Number(pctEl.value || 0)));
+      amtEl.value = (Math.round(sub * p) / 100).toFixed(2);
+    } else {
+      const a = Math.max(0, Number(amtEl.value || 0));
+      pctEl.value = sub > 0 ? (Math.round(a / sub * 10000) / 100).toString() : '0';
+    }
+    recalc();
+  }
+  const codeList = items.map(x => x.code);
+  function resolveItem(raw) {
+    const q = (raw || '').trim();
+    if (!q) return null;
+    if (itemMap[q]) return itemMap[q];
+    const pref = codeList.filter(c => c.startsWith(q));
+    if (pref.length === 1) return itemMap[pref[0]];
+    return null;
+  }
+  function fillRow(i, it) {
+    const l = st.lines[i];
+    l.item_code = it.code; l.item_id = it.id;
+    l.item_desc = it.name + (it.colour ? ' — ' + it.colour : '');
+    l.colour = it.colour || '';
+    if (!Number(l.price)) l.price = Number(it.wholesale_price) || 0;
+    const tr = tb.querySelector('tr[data-i="' + i + '"]');
+    if (tr) {
+      tr.querySelector('[data-f=item_code]').value = it.code;
+      tr.querySelector('[data-f=item_desc]').value = l.item_desc;
+      tr.querySelector('[data-f=price]').value = l.price;
+      const stock = Number(it.qty_available != null ? it.qty_available : it.stock_qty || 0);
+      let hint = tr.querySelector('.stockhint');
+      if (!hint) { hint = document.createElement('div'); hint.className = 'stockhint'; tr.children[1].appendChild(hint); }
+      hint.textContent = 'المتاح بعد الحجز: ' + nf(stock, 0);
+    }
+    recalc();
+  }
+  function focusCode(i) {
+    const el = tb.querySelector('tr[data-i="' + i + '"] [data-f=item_code]');
+    if (el) { el.focus(); el.select(); }
+  }
+  function addLine() {
+    st.lines.push({ item_code: '', item_desc: '', colour: '', qty: 1, price: 0 });
+    drawLines();
+    focusCode(st.lines.length - 1);
   }
   tb.addEventListener('input', e => {
     const tr = e.target.closest('tr'); if (!tr) return;
@@ -235,25 +292,68 @@ async function invoiceEditor(view, kind) {
     if (!f) return;
     st.lines[i][f] = e.target.value;
     if (f === 'item_code') {
-      const it = itemMap[e.target.value.trim()];
-      if (it) {
-        st.lines[i].item_desc = it.name + (it.colour ? ' — ' + it.colour : '');
-        st.lines[i].colour = it.colour || '';
-        st.lines[i].price = it.wholesale_price || st.lines[i].price;
-        st.lines[i].item_id = it.id;
-        drawLines();
-        return;
-      }
+      const it = resolveItem(e.target.value);
+      if (it && it.code !== e.target.value.trim()) fillRow(i, it);
+      else if (it) fillRow(i, it);
+      else { recalc(); return; }
     }
     recalc();
   });
   tb.addEventListener('click', e => {
     const d = e.target.dataset.del;
-    if (d != null) { st.lines.splice(+d, 1); if (!st.lines.length) st.lines.push({ item_code: '', item_desc: '', colour: '', qty: 1, price: 0, discount_pct: 0, discount_value: 0 }); drawLines(); }
+    if (d != null) { st.lines.splice(+d, 1); if (!st.lines.length) st.lines.push({ item_code: '', item_desc: '', colour: '', qty: 1, price: 0 }); drawLines(); }
   });
-  document.getElementById('add-line').onclick = () => { st.lines.push({ item_code: '', item_desc: '', colour: '', qty: 1, price: 0, discount_pct: 0, discount_value: 0 }); drawLines(); };
-  ['t-disc', 't-paid', 't-paytype'].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = recalc; });
+  document.getElementById('add-line').onclick = () => { st.lines.push({ item_code: '', item_desc: '', colour: '', qty: 1, price: 0 }); drawLines(); };
+  ['t-paid', 't-paytype'].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = recalc; });
+  const pctEl = document.getElementById('t-discpct'), amtEl = document.getElementById('t-disc');
+  if (pctEl) pctEl.oninput = () => syncDisc('pct');
+  if (amtEl) amtEl.oninput = () => syncDisc('amt');
   document.getElementById('inv-date').oninput = e => { const d = dISO(e.target.value); if (d) st.invoice_date = d; };
+
+  function mergeDup(i, it) {
+    const other = st.lines.findIndex((l, k) => k !== i && l.item_code && l.item_code === it.code);
+    if (other < 0) return -1;
+    const add = Number(st.lines[i].qty) || 1;
+    st.lines[other].qty = (Number(st.lines[other].qty) || 0) + add;
+    st.lines.splice(i, 1);
+    drawLines();
+    const tr = tb.querySelector('tr[data-i="' + (i < other ? other - 1 : other) + '"]');
+    if (tr) { const q = tr.querySelector('[data-f=qty]'); q.focus(); q.select(); }
+    ok('نفس الكود موجود بالفعل — اتضافت الكمية على السطر الموجود');
+    return other;
+  }
+  function commitCode(i) {
+    const l = st.lines[i];
+    const it = resolveItem(l.item_code);
+    if (!it) { bad('الكود غير موجود: ' + (l.item_code || 'فاضي')); return; }
+    fillRow(i, it);
+    if (mergeDup(i, it) >= 0) return;
+    const q = tb.querySelector('tr[data-i="' + i + '"] [data-f=qty]');
+    if (q) { q.focus(); q.select(); }
+  }
+  function nextLine(i) {
+    if (st.lines[i + 1]) { focusCode(i + 1); return; }
+    const last = st.lines[st.lines.length - 1];
+    if (last && !last.item_code && !last.item_desc) { focusCode(st.lines.length - 1); return; }
+    addLine();
+  }
+  view.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const t = e.target;
+    if (t.id === 'cust-search') {
+      e.preventDefault();
+      if (st.customer_id) { focusCode(0); return; }
+      const first = resBox.querySelector('[data-pick]');
+      if (first) first.click();
+      return;
+    }
+    const tr = t.closest('#lines tr');
+    if (!tr) return;
+    const f = t.dataset.f;
+    if (f === 'item_code') { e.preventDefault(); commitCode(+tr.dataset.i); }
+    else if (f === 'qty') { e.preventDefault(); recalc(); nextLine(+tr.dataset.i); }
+    else if (f === 'price') { e.preventDefault(); recalc(); nextLine(+tr.dataset.i); }
+  });
 
   const cs = document.getElementById('cust-search');
   const resBox = document.getElementById('cust-results');
@@ -367,25 +467,28 @@ async function invoiceEditor(view, kind) {
     });
   }
 
-  document.getElementById('save').onclick = async () => {
+  async function doSave(thenPrint) {
     if (!st.customer_id) { bad('اختر العميل أولًا'); return; }
     const lines = st.lines.filter(l => (l.item_desc || l.item_code) && Number(l.qty) > 0);
     if (!lines.length) { bad('أضف صنفًا واحدًا على الأقل'); return; }
-    const btn = document.getElementById('save'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+    const btn = document.getElementById(thenPrint ? 'save-print' : 'save'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
     try {
       const res = await rpc('api_save_invoice', {
         p: {
           kind, customer_id: st.customer_id, invoice_date: st.invoice_date,
-          discount: st.discount, tax: st.tax, paid: Number(document.getElementById('t-paid').value || 0),
+          discount: st.discount, discount_pct: st.discount_pct || 0, tax: st.tax, paid: Number(document.getElementById('t-paid').value || 0),
           pay_type: document.getElementById('t-paytype').value,
           salesman: document.getElementById('inv-sales').value, notes: document.getElementById('inv-notes').value,
           lines: lines.map(l => ({ item_id: l.item_id || '', item_code: l.item_code, item_desc: l.item_desc, colour: l.colour, qty: l.qty, price: l.price, discount_pct: l.discount_pct || 0 }))
         }
       });
       ok((kind === 'return' ? 'تم حفظ المرتجع رقم ' : 'تم حفظ الفاتورة رقم ') + res.number);
+      if (thenPrint) { location.hash = '#/invoices/' + res.id + '?print=1'; return; }
       location.hash = '#/invoices/' + res.id;
-    } catch (e) { err(e); btn.disabled = false; btn.textContent = 'حفظ'; }
-  };
+    } catch (e) { err(e); btn.disabled = false; btn.textContent = thenPrint ? 'حفظ وطباعة' : 'حفظ'; }
+  }
+  document.getElementById('save').onclick = () => doSave(false);
+  document.getElementById('save-print').onclick = () => doSave(true);
   drawLines();
 
   const _q = (S.route && S.route.query) || {};
@@ -476,6 +579,9 @@ async function invoiceView(view, id) {
   document.getElementById('p-print-cust').onclick = async () => printDocs([await doPrint('customer')]);
   document.getElementById('p-own').onclick = async () => printDocs([await doPrint('owner')]);
   document.getElementById('p-both').onclick = async () => printDocs([await doPrint('owner'), await doPrint('customer')]);
+  if (((S.route && S.route.query) || {}).print === '1') {
+    setTimeout(() => { try { document.getElementById('p-both').click(); } catch (e) { } }, 600);
+  }
   const vd = document.getElementById('do-void');
   if (vd) vd.onclick = () => confirmBox('إلغاء الفاتورة', 'سيتم إلغاء الفاتورة وإرجاع الكميات للمخزن. متأكد؟', async () => {
     try { await rpc('api_void_invoice', { p_id: id, p_reason: 'إلغاء يدوي' }); ok('تم الإلغاء'); route(); } catch (e) { err(e); }
