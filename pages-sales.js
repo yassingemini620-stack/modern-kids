@@ -566,7 +566,18 @@ async function invoiceView(view, id) {
   };
   document.getElementById('p-print-cust').onclick = async () => printDocs([await doPrint('customer')]);
   document.getElementById('p-own').onclick = async () => printDocs([await doPrint('owner')]);
-  document.getElementById('p-both').onclick = async () => printDocs([await doPrint('owner'), await doPrint('customer')]);
+  const bothHTML = async () => {
+    let prev = 0, lastMove = null;
+    try {
+      const st = await rpc('api_customer_statement', { p_customer: inv.customer_id, p_from: '2000-01-01', p_to: inv.invoice_date });
+      prev = Number(st.closing) - (inv.kind === 'invoice' ? Number(inv.total) : -Number(inv.total));
+      lastMove = inv.invoice_date;
+      const v = await sel('v_customer_balances', 'select=last_invoice_date&id=eq.' + enc(inv.customer_id));
+      if (v && v[0] && v[0].last_invoice_date) lastMove = v[0].last_invoice_date;
+    } catch (e) { }
+    return invoicePairHTML(inv, lines, cust, { prevBalance: prev, lastMove, perPage: 13 });
+  };
+  document.getElementById('p-both').onclick = async () => printDocs([await bothHTML()]);
   if (((S.route && S.route.query) || {}).print === '1') {
     setTimeout(() => { try { document.getElementById('p-both').click(); } catch (e) { } }, 600);
   }
