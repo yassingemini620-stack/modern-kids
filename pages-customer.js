@@ -96,24 +96,14 @@ async function customerView(view, id) {
     </div>
   </div>
   <div class="card">
-    <div class="grid g4">
-      <div class="stat"><div class="lbl">المبيعات</div><div class="val" style="font-size:16px">${money(c.sales_total)}</div>
-        <div class="tiny muted">${intf(c.invoice_count || 0)} فاتورة</div></div>
-      <div class="stat o"><div class="lbl">المرتجع</div><div class="val" style="font-size:16px">${money(c.returns_total)}</div></div>
-      <div class="stat g"><div class="lbl">المحصّل</div><div class="val" style="font-size:16px">${money(c.collected_total)}</div></div>
-      <div class="stat r"><div class="lbl">المتبقي</div><div class="val" style="font-size:16px">${money(Math.abs(bal))}</div>
-        <span class="pill ${dir.c}" style="font-size:12px">${dir.l}</span></div>
-    </div>
-    <div class="grid g4" style="margin-top:10px">
-      <div><div class="tiny muted">الرصيد الافتتاحي</div><b>${money(c.opening_balance || 0)}</b></div>
+    <div class="grid g3">
+      <div><div class="tiny muted">الرصيد الافتتاحي (يدوي)</div><b>${money(c.opening_balance || 0)}</b></div>
       <div><div class="tiny muted">مشتريات الفترة (ملف قديم)</div><b>${money(c.period_purchases || 0)}</b>
         <div class="tiny muted">مش مديونية</div></div>
-      <div><div class="tiny muted">شيكات معلّقة</div><b>${money(c.pending_total || 0)}</b></div>
       <div><div class="tiny muted">الطلبات / التحضير</div><b>${intf((ords || []).length)} / ${intf((preps || []).length)}</b></div>
     </div>
-    <div class="tiny muted" style="margin-top:8px">${esc(dir.t)}</div>
   </div>
-  <div class="card">
+  <div class="card" style="display:none">
     <h3>حركة الحساب الكاملة</h3>
     <div class="row no-print" style="margin-bottom:10px">
       <input class="inp" id="cf-from" inputmode="numeric" placeholder="من يوم/شهر/سنة" value="${from ? fmtDate(from) : ''}" style="width:auto">
