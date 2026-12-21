@@ -184,7 +184,7 @@ async function inventoryList(view) {
     ${(rows || []).map(r => `<tr>
       <td class="tiny">${fmtDate(r.moved_at)}</td>
       <td>${esc(r.item_name || '—')}<div class="tiny muted">${esc(r.item_code || '')} ${esc(r.colour || '')}</div></td>
-      <td><span class="pill ${cls[r.kind] || 'm'}">${labels[r.kind] || r.kind}</span></td>
+      <td><span class="pill ${r.ref_type === 'transfer' ? 'b' : (cls[r.kind] || 'm')}">${r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind)}</span></td>
       <td class="n">${nf(r.qty, 0)}</td>
       <td class="tiny muted">${esc(r.note || '')}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا حركات بعد</div></td></tr>'}
   </table></div></div>`;
@@ -195,7 +195,7 @@ async function inventoryList(view) {
     head: ['التاريخ', 'الكود', 'الصنف', 'الحركة', 'الكمية'],
     align: ['', '', 'd', '', 'n'],
     rows: (rows || []).map(r => [fmtDate(r.moved_at), esc(r.item_code || ''), esc(r.item_name || ''),
-      labels[r.kind] || r.kind, nf(r.qty, 0)])
+      r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind), nf(r.qty, 0)])
   })]);
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.app._invFilter = b.dataset.f; route(); });
 }
