@@ -209,7 +209,7 @@ async function invoiceEditor(view, kind) {
       return `<tr data-i="${i}">
       <td class="n"><input data-f="item_code" value="${esc(l.item_code)}" placeholder="الكود" list="item-codes">
         <datalist id="item-codes">${items.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</datalist></td>
-      <td><input data-f="item_desc" value="${esc(l.item_desc)}" placeholder="اسم الصنف">
+      <td class="desccell"><div class="desc-view" data-descview="${i}">${l.item_desc ? esc(l.item_desc) : '<span class="muted">اسم الصنف</span>'}</div><input data-f="item_desc" value="${esc(l.item_desc)}" placeholder="اسم الصنف">
         ${stock !== null ? `<div class="stockhint">المتاح بعد الحجز: ${nf(stock, 0)}</div>` : ''}</td>
       <td class="n"><input data-f="qty" inputmode="decimal" value="${l.qty}"></td>
       <td class="n"><input data-f="price" inputmode="decimal" value="${l.price}" ${canPrice ? '' : 'disabled'}></td>
@@ -269,6 +269,8 @@ async function invoiceEditor(view, kind) {
     if (tr) {
       tr.querySelector('[data-f=item_code]').value = it.code;
       tr.querySelector('[data-f=item_desc]').value = l.item_desc;
+      const dv = tr.querySelector('.desc-view');
+      if (dv) dv.textContent = l.item_desc;
       tr.querySelector('[data-f=price]').value = l.price;
       const stock = Number(it.qty_available != null ? it.qty_available : it.stock_qty || 0);
       let hint = tr.querySelector('.stockhint');
@@ -291,6 +293,10 @@ async function invoiceEditor(view, kind) {
     const i = +tr.dataset.i, f = e.target.dataset.f;
     if (!f) return;
     st.lines[i][f] = e.target.value;
+    if (f === 'item_desc') {
+      const dv = tr.querySelector('.desc-view');
+      if (dv) dv.textContent = e.target.value;
+    }
     if (f === 'item_code') {
       const it = resolveItem(e.target.value);
       if (it && it.code !== e.target.value.trim()) fillRow(i, it);
@@ -300,8 +306,22 @@ async function invoiceEditor(view, kind) {
     recalc();
   });
   tb.addEventListener('click', e => {
+    const dv = e.target.closest('.desc-view');
+    if (dv) {
+      const td = dv.parentElement;
+      td.classList.add('editing');
+      const inp = td.querySelector('[data-f=item_desc]');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      return;
+    }
     const d = e.target.dataset.del;
     if (d != null) { st.lines.splice(+d, 1); if (!st.lines.length) st.lines.push({ item_code: '', item_desc: '', colour: '', qty: 1, price: 0 }); drawLines(); }
+  });
+  tb.addEventListener('focusout', e => {
+    if (e.target.dataset && e.target.dataset.f === 'item_desc') {
+      const td = e.target.closest('td.desccell');
+      if (td) td.classList.remove('editing');
+    }
   });
   document.getElementById('add-line').onclick = () => { st.lines.push({ item_code: '', item_desc: '', colour: '', qty: 1, price: 0 }); drawLines(); };
   ['t-paid', 't-paytype'].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = recalc; });
@@ -575,7 +595,7 @@ async function invoiceView(view, id) {
       const v = await sel('v_customer_balances', 'select=last_invoice_date&id=eq.' + enc(inv.customer_id));
       if (v && v[0] && v[0].last_invoice_date) lastMove = v[0].last_invoice_date;
     } catch (e) { }
-    return invoicePairHTML(inv, lines, cust, { prevBalance: prev, lastMove, perPage: 13 });
+    return invoicePairHTML(inv, lines, cust, { prevBalance: prev, lastMove, });
   };
   document.getElementById('p-both').onclick = async () => printDocs([await bothHTML()]);
   if (((S.route && S.route.query) || {}).print === '1') {
