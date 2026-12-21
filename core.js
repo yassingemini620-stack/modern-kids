@@ -144,13 +144,33 @@ async function loadAppSettings() {
 }
 function setting(k, d) { return (S.app && S.app[k] != null) ? S.app[k] : d; }
 
+
+/* ---------- list search ---------- */
+const LIST_LIMIT = 200;
+function searchInput(id, ph, val) {
+  return `<div class="search"><input class="inp" id="${id}" placeholder="${ph}" value="${esc(val || '')}" autocomplete="off"></div>`;
+}
+function onSearch(id, run) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let t;
+  el.oninput = () => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      const pos = el.selectionStart, v = el.value;
+      try { await run(v.trim()); } catch (e) { err(e); }
+      const n = document.getElementById(id);
+      if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } }
+    }, 260);
+  };
+}
 async function customersList(q) {
-  let path = 'v_customer_balances?select=*&order=name.asc&limit=2000';
+  let path = 'v_customer_balances?select=*&order=name.asc&limit=' + LIST_LIMIT;
   if (q) path = 'v_customer_balances?select=*&order=name.asc&limit=15&or=(name.ilike.*' + enc(q) + '*,shop_name.ilike.*' + enc(q) + '*,phone.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*)';
   return sel(path);
 }
 async function itemsList(q) {
-  let path = 'v_item_stock?select=*&order=name.asc&limit=2000';
+  let path = 'v_item_stock?select=*&order=name.asc&limit=' + LIST_LIMIT;
   if (q) path += '&or=(name.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*,barcode.eq.' + enc(q) + '*,colour.ilike.*' + enc(q) + '*)';
   return sel(path);
 }
