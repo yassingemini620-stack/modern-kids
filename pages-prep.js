@@ -26,9 +26,7 @@ PAGES.prepare = async function (view) {
     </thead><tbody></tbody></table></div>
     <div class="grid g2" style="margin-top:10px">
       <div class="field"><label>العميل</label>
-        <input class="inp" id="prep-cust" list="prep-custs" placeholder="اكتب اسم العميل">
-        <datalist id="prep-custs">${custs.map(c => `<option value="${esc(c.name)}">${esc(c.shop_name || '')} ${esc(c.phone || '')}</option>`).join('')}</datalist>
-      </div>
+      ${customerPickerHTML('prck', 'العميل')}
       <div class="field"><label>ملاحظة</label><input class="inp" id="prep-note" placeholder="اختياري"></div>
     </div>
     <div class="row"><button class="btn" id="prep-save">حجز</button>
@@ -123,7 +121,7 @@ PAGES.prepare = async function (view) {
     try {
       await rpc('api_prepare_save', {
         p: { note: document.getElementById('prep-note').value || 'حجز تحضير طلب',
-             customer_id: (custs.find(x => x.name === document.getElementById('prep-cust').value.trim()) || {}).id || '',
+             customer_id: (prpick.current() || {}).id || '',
              lines: lines.map(l => ({ item_id: l.item_id, qty: l.qty })) }
       });
       ok('تم الحجز — الكميات اتخصمت من المتاح');
@@ -131,8 +129,11 @@ PAGES.prepare = async function (view) {
     } catch (e) { err(e); }
   };
 
+  const prpick = bindCustomerPicker({ prefix: 'prck' });
   const _q = (S.route && S.route.query) || {};
-  if (_q.cust) { const cu = custs.find(x => x.id === _q.cust); if (cu) document.getElementById('prep-cust').value = cu.name; }
+  if (_q.cust) {
+    try { const r1 = await sel('v_customer_balances', 'select=*&id=eq.' + enc(_q.cust)); if (r1[0]) prpick.pick(r1[0]); } catch (e) { }
+  }
 
   const drawPreps = async () => {
     const box = document.getElementById('preps');
