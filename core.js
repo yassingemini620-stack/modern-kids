@@ -205,7 +205,8 @@ function renderLogin() {
       await doLogin(name, pin);
       await loadAppSettings();
       renderShell();
-      location.hash = '#/dashboard';
+      const first = visibleRoutes()[0];
+      location.hash = '#/' + (first ? first.id : 'dashboard');
       route();
     } catch (e) {
       errEl.textContent = e.message;
@@ -265,6 +266,15 @@ function route() {
   if (!view) return;
   const fn = window.PAGES && window.PAGES[S.route.page];
   if (!fn) { view.innerHTML = '<div class="empty">الصفحة غير موجودة</div>'; return; }
+  const allowed = visibleRoutes().map(r => r.id);
+  if (allowed.indexOf(S.route.page) < 0) {
+    const f = visibleRoutes()[0];
+    view.innerHTML = '<div class="card" style="text-align:center;padding:34px 18px"><div style="font-size:34px">🔒</div>' +
+      '<h3 style="justify-content:center;margin-top:8px">لا تملك صلاحية على هذه الصفحة</h3>' +
+      '<p class="small muted">اطلب من المدير يفتح لك الصلاحية.</p>' +
+      (f ? '<a class="btn" href="#/' + f.id + '">' + f.label + '</a>' : '') + '</div>';
+    return;
+  }
   view.innerHTML = '<div class="empty">جارٍ التحميل…</div>';
   Promise.resolve(fn(view, S.route.id)).catch(e => { err(e); view.innerHTML = '<div class="empty">حصل خطأ في التحميل</div>'; });
   window.scrollTo(0, 0);
