@@ -5,27 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1298d4">
 <title>Modern Kids — نظام الإدارة</title>
+<script>
+/* if this page was served from a cache, pull the current build instead */
+(function () {
+  var CUR = '27';
+  try {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.v) return;
+        var v = String(j.v);
+        if (v === CUR) return;
+        if (sessionStorage.getItem('mk_reload') === v) return;
+        sessionStorage.setItem('mk_reload', v);
+        var u = new URL(location.href);
+        u.searchParams.set('v', v);
+        location.replace(u.toString());
+      }).catch(function () { });
+  } catch (e) { }
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Modern Kids">
-<link rel="stylesheet" href="styles.css?v=26">
+<link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
 <div id="root"></div>
 <div id="toast" class="toast"></div>
 <div id="modal" class="modal-back" hidden><div class="modal" id="modal-box"></div></div>
 <div id="print-area" class="print-area"></div>
-<script src="core.js?v=26"></script>
-<script src="print.js?v=26"></script>
-<script src="pages-sales.js?v=26"></script>
-<script src="pages-stock.js?v=26"></script>
-<script src="pages-admin.js?v=26"></script>
+<script src="core.js?v=27"></script>
+<script src="print.js?v=27"></script>
+<script src="pages-sales.js?v=27"></script>
+<script src="pages-stock.js?v=27"></script>
+<script src="pages-admin.js?v=27"></script>
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/jsqr.js"></script>
-<script src="pages-prep.js?v=26"></script>
-<script src="pages-customer.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="pages-prep.js?v=27"></script>
+<script src="pages-customer.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>
