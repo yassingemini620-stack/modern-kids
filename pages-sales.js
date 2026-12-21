@@ -105,8 +105,8 @@ PAGES.dashboard = async function (view) {
 /* ---------------- invoices list ---------------- */
 async function invoiceListPage(view, kind) {
   const q = S.app['_q_' + kind] || '';
-  let path = `v_invoice_list?select=*&kind=eq.${kind}&order=created_at.desc&limit=200`;
-  if (q) path += `&or=(number.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*)`;
+  let path = `v_invoice_list?select=*&kind=eq.${kind}&order=created_at.desc&limit=${LIST_LIMIT}`;
+  if (q) path += `&or=(number.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,customer_phone.ilike.*${enc(q)}*)`;
   const rows = await sel(path);
   const title = kind === 'return' ? 'المرتجعات' : 'الفواتير';
   const canNew = kind === 'return' ? can('returns.create') : can('invoices.create');
@@ -115,7 +115,7 @@ async function invoiceListPage(view, kind) {
     <div class="sp">${canNew ? `<a class="btn" href="#/${kind === 'return' ? 'returns' : 'invoices'}/new">+ ${kind === 'return' ? 'مرتجع' : 'فاتورة'}</a>` : ''}</div>
   </div>
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-inv">طباعة القائمة</button></div>
-  <div class="search"><input class="inp" id="q" placeholder="ابحث برقم الفاتورة أو العميل" value="${esc(q)}"></div>
+  ${searchInput('q', kind === 'return' ? 'ابحث برقم المرتجع أو العميل أو التليفون' : 'ابحث برقم الفاتورة أو العميل أو التليفون', q)}
   <div class="card" style="padding:0;overflow:hidden">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>رقم</th><th>العميل</th><th>التاريخ</th><th>القطع</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>
@@ -129,9 +129,7 @@ async function invoiceListPage(view, kind) {
         <td><a class="btn sm ghost" href="#/invoices/${r.id}">فتح</a></td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">لا يوجد سجل</div></td></tr>'}
     </table></div>
   </div>`;
-  const inp = document.getElementById('q');
-  let t;
-  inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.app['_q_' + kind] = inp.value.trim(); invoiceListPage(view, kind); }, 350); };
+  onSearch('q', v => { S.app['_q_' + kind] = v; return invoiceListPage(view, kind); });
   const pi = document.getElementById('pr-inv');
   if (pi) pi.onclick = () => printDocs([docHTML({
     title: kind === 'return' ? 'المرتجعات' : 'الفواتير',
@@ -493,7 +491,9 @@ PAGES.payments = (view, id) => (id === 'new' ? paymentForm(view) : paymentsList(
 
 async function paymentsList(view) {
   const f = S.app._payFilter || 'all';
-  let path = 'v_payments_list?select=*&order=created_at.desc&limit=300';
+  const q = S.app._q_pay || '';
+  let path = 'v_payments_list?select=*&order=created_at.desc&limit=' + LIST_LIMIT;
+  if (q) path += `&or=(customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,cheque_no.ilike.*${enc(q)}*)`;
   if (f === 'pending') path += '&status=eq.pending';
   if (f === 'due') path += '&status=eq.pending&due_date=lte.' + addDays(todayISO(), Number(setting('app', {}).due_alert_days || 3));
   if (f === 'collected') path += '&status=eq.collected';
@@ -508,6 +508,7 @@ async function paymentsList(view) {
     ${[['all', 'الكل'], ['due', 'مستحق قريبًا'], ['pending', 'شيكات معلّقة'], ['collected', 'محصّل']].map(([k, l]) =>
       `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
   </div>
+  ${searchInput('q', 'ابحث بالعميل أو المحل أو التليفون أو رقم الشيك', q)}
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>العميل</th><th>المبلغ</th><th>النوع</th><th>الاستحقاق</th><th>الحالة</th><th></th></tr>
     ${(rows || []).map(r => `<tr>
@@ -522,6 +523,7 @@ async function paymentsList(view) {
     </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا يوجد سجل</div></td></tr>'}
   </table></div></div>
   <div class="tiny muted">إجمالي المحصّل في القائمة: <b>${money(sum)}</b></div>`;
+  onSearch('q', v => { S.app._q_pay = v; return paymentsList(view); });
   const pp = document.getElementById('pr-pay');
   if (pp) pp.onclick = () => printDocs([docHTML({
     title: 'التحصيلات' + (f === 'due' ? ' — المستحق قريبًا' : f === 'pending' ? ' — شيكات معلقة' : f === 'collected' ? ' — المحصل' : ''),
