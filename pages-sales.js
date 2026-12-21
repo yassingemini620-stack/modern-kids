@@ -447,7 +447,7 @@ async function invoiceView(view, id) {
   <div class="card">
     <h3>الطباعة</h3>
     <div class="row">
-      <button class="btn" id="p-cust">فاتورة العميل (بدون رصيد)</button>
+      <button class="btn" id="p-print-cust">فاتورة العميل (بدون رصيد)</button>
       <button class="btn o" id="p-own">نسختي (بالرصيد)</button>
       <button class="btn ghost" id="p-both">الطباعة معًا</button>
     </div>
@@ -473,7 +473,7 @@ async function invoiceView(view, id) {
     }
     return invoiceHTML(inv, lines, cust, { copy, withBalance: copy !== 'customer', prevBalance: prev, lastMove });
   };
-  document.getElementById('p-cust').onclick = async () => printDocs([await doPrint('customer')]);
+  document.getElementById('p-print-cust').onclick = async () => printDocs([await doPrint('customer')]);
   document.getElementById('p-own').onclick = async () => printDocs([await doPrint('owner')]);
   document.getElementById('p-both').onclick = async () => printDocs([await doPrint('owner'), await doPrint('customer')]);
   const vd = document.getElementById('do-void');
@@ -552,10 +552,7 @@ async function paymentForm(view) {
   </div>
   <div class="card">
     <div class="field"><label>العميل</label>
-      <input class="inp" id="p-cust" list="pc-list" value="${pre ? esc(pre.name) : ''}" placeholder="اكتب اسم العميل">
-      <datalist id="pc-list">${custs.map(c => `<option value="${esc(c.name)}">${esc(c.shop_name || '')} ${esc(c.phone || '')}</option>`).join('')}</datalist>
-      <div class="tiny muted" id="p-bal"></div>
-    </div>
+    ${customerPickerHTML('pck', 'العميل')}
     <div class="grid g2">
       <div class="field"><label>المبلغ</label><input class="inp" id="p-amt" inputmode="decimal" placeholder="0.00"></div>
       <div class="field"><label>طريقة التحصيل</label>
@@ -573,14 +570,8 @@ async function paymentForm(view) {
     <button class="btn wide" id="p-save">حفظ التحصيل</button>
     <div class="tiny muted" style="margin-top:8px">الشيك يُسجَّل معلّقًا حتى تحصيله، ويظهر تنبيه قبل الاستحقاق بـ ٣ أيام.</div>
   </div>`;
-  const sel2 = document.getElementById('p-cust');
-  const showBal = () => {
-    const c = custs.find(x => x.name === sel2.value.trim());
-    document.getElementById('p-bal').innerHTML = c ? `الرصيد الحالي: <b>${money(c.balance)}</b>` : '';
-    return c;
-  };
-  if (pre) { sel2.value = pre.name; showBal(); }
-  sel2.onchange = showBal;
+  const picker = bindCustomerPicker({ prefix: 'pck' });
+  if (pre) picker.pick(pre);
   const method = document.getElementById('p-method');
   const toggle = () => {
     const isChq = method.value === 'cheque';
@@ -589,8 +580,8 @@ async function paymentForm(view) {
   };
   method.onchange = toggle; toggle();
   document.getElementById('p-save').onclick = async () => {
-    const c = custs.find(x => x.name === sel2.value.trim());
-    if (!c) { bad('اختر العميل'); return; }
+    const c = picker.current();
+    if (!c) { bad('اختر العميل من نتائج البحث'); return; }
     const amt = Number(document.getElementById('p-amt').value);
     if (!amt) { bad('اكتب المبلغ'); return; }
     try {
