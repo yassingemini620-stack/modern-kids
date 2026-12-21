@@ -188,6 +188,7 @@ function fitPerPage(inv, lines, cust, o) {
 function invoicePairHTML(inv, lines, cust, o) {
   o = o || {};
   const merged = mergeLines(lines);
+  o = Object.assign({}, o, { totalQty: merged.reduce((a, l) => a + Number(l.qty || 0), 0) });
   const per = o.perPage || fitPerPage(inv, merged, cust, o);
   const pages = Math.max(1, Math.ceil(merged.length / per));
   let out = '';
@@ -204,7 +205,7 @@ function invoiceHTML(inv, lines, cust, o) {
   o = o || {};
   const isOwner = o.copy === 'owner';
   const title = isOwner ? 'إذن استلام رقم :' : 'فاتورة رقم :';
-  const qty = lines.reduce((a, l) => a + Number(l.qty || 0), 0);
+  const qty = (o && o.totalQty != null) ? Number(o.totalQty) : lines.reduce((a, l) => a + Number(l.qty || 0), 0);
   const sub = Number(inv.subtotal || 0);
   const disc = Number(inv.discount || 0);
   const tax = Number(inv.tax || 0);
