@@ -13,14 +13,14 @@ async function customersPage(view) {
   </div>
   ${taHTML('ta-cust', 'ta-cust-res', 'ابحث بالاسم أو المحل أو التليفون - النتائج تظهر وأنت بتكتب', q)}
   <div id="cust-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>العميل</th><th>التليفون</th><th>المبيعات</th><th>المحصّل</th><th>الرصيد</th></tr>
+    <tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th>الرصيد</th></tr>
     ${(rows || []).map(r => `<tr>
       <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
         <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div>
-        ${r.period_purchases ? `<div class="tiny muted">مشتريات الفترة: ${money(r.period_purchases)}</div>` : ''}</td>
+        ${r.period_purchases ? `<div class="tiny muted" style="white-space:nowrap">مشتريات الفترة ${money(r.period_purchases)}</div>` : ''}</td>
       <td class="tiny num-ltr">${esc(r.phone || '—')}</td>
-      <td class="n">${money(r.sales_total)}</td>
-      <td class="n">${money(r.collected_total)}</td>
+      <td class="n hide-sm">${money(r.sales_total)}</td>
+      <td class="n hide-sm">${money(r.collected_total)}</td>
       <td class="n"><b style="color:${Number(r.balance) > 0 ? 'var(--bad)' : 'inherit'}">${money(r.balance)}</b></td>
     </tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا عملاء</div></td></tr>'}
   </table></div></div></div>
