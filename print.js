@@ -33,7 +33,7 @@ const PRINT_CSS = `
 .pk-sign{display:flex;justify-content:space-between;margin-top:16mm;font-size:10pt}
 .pk-sign div{width:45%;border-top:1px dotted #333;padding-top:1.5mm;text-align:center}
 .pk-foot{display:flex;justify-content:space-between;font-size:8pt;color:#333;border-top:1px solid #ddd;
-  padding-top:1.5mm;margin-top:10mm}
+  padding-top:1.5mm;margin-top:14mm}
 .pk-vt{width:100%;border-collapse:collapse;font-size:9.5pt;margin-top:2mm}
 .pk-vt th,.pk-vt td{border:1px solid #333;padding:1.5mm;text-align:center}
 .pk-vt th{background:#f2f2f2}
