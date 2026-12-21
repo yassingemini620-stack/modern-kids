@@ -60,12 +60,10 @@ function threeWords(n) {
   return w;
 }
 function scaleWords(n, one, two, few, many) {
-  if (n === 0) return [];
-  if (n === 1) return [one];
-  if (n === 2) return [two];
-  const w = threeWords(n);
-  w.push(n >= 3 && n <= 10 ? few : many);
-  return w;
+  if (n === 0) return '';
+  if (n === 1) return one;
+  if (n === 2) return two;
+  return threeWords(n).join(' و') + ' ' + (n >= 3 && n <= 10 ? few : many);
 }
 function wordsAr(num) {
   let n = Math.floor(Math.abs(Number(num) || 0));
@@ -73,9 +71,9 @@ function wordsAr(num) {
   const millions = Math.floor(n / 1000000);
   const thousands = Math.floor((n % 1000000) / 1000);
   const rest = n % 1000;
-  if (millions) parts.push(...scaleWords(millions, 'مليون', 'مليونان', 'ملايين', 'مليون'));
-  if (thousands) parts.push(...scaleWords(thousands, 'ألف', 'ألفان', 'آلاف', 'ألف'));
-  if (rest) parts.push(...threeWords(rest));
+  if (millions) parts.push(scaleWords(millions, 'مليون', 'مليونان', 'ملايين', 'مليون'));
+  if (thousands) parts.push(scaleWords(thousands, 'ألف', 'ألفان', 'آلاف', 'ألف'));
+  if (rest) parts.push(threeWords(rest).join(' و'));
   const frac = Math.round((Math.abs(Number(num) || 0) - n) * 100);
   let s = parts.length ? parts.join(' و') : 'صفر';
   s = 'فقط ' + s;
