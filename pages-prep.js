@@ -103,15 +103,14 @@ PAGES.prepare = async function (view) {
 };
 
 /* QR labels for model codes */
-async function ensureQR() {
-  if (window.QRCode) return true;
-  return new Promise(res => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js';
-    s.onload = () => res(!!window.QRCode);
-    s.onerror = () => res(false);
-    document.head.appendChild(s);
-  });
+function qrSvg(text) {
+  try {
+    if (typeof qrcode !== 'function') return '';
+    const q = qrcode(0, 'M');
+    q.addData(String(text));
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
+  } catch (e) { return ''; }
 }
 PAGES.qr = async function (view) {
   const rows = await itemsList('');
@@ -126,19 +125,12 @@ PAGES.qr = async function (view) {
       <div class="c">${esc(i.code)}</div>
       <div class="p">${money(i.wholesale_price)}</div></div>`).join('')}</div>
   </div>`;
-  document.getElementById('go').onclick = async () => {
-    const okLib = await ensureQR();
-    let imgs = {};
-    if (okLib) {
-      for (const i of rows.slice(0, 60)) {
-        try { imgs[i.code] = await window.QRCode.toDataURL(String(i.code), { margin: 1, width: 220 }); } catch (e) { }
-      }
-    }
+  document.getElementById('go').onclick = () => {
     printDocs([`<div class="pk pk-page">
       <div class="pk-title">ملصقات الموديلات</div>
       <div class="labels" style="grid-template-columns:repeat(4,1fr)">
-      ${rows.slice(0, 60).map(i => `<div class="label">
-        ${imgs[i.code] ? `<img src="${imgs[i.code]}" style="width:100%;height:26mm;object-fit:contain">` : `<div style="font-size:22pt;font-weight:800">${esc(i.code)}</div>`}
+      ${rows.slice(0, 48).map(i => `<div class="label">
+        ${qrSvg(i.code) || `<div style="font-size:20pt;font-weight:800">${esc(i.code)}</div>`}
         <div class="c">${esc(i.code)}</div>
         <div class="t">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
       </div>`).join('')}</div></div>`]);
