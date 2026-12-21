@@ -526,7 +526,7 @@ async function paymentsList(view) {
   bindTA(Object.assign({}, TA.payments));
   const pp = document.getElementById('pr-pay');
   if (pp) pp.onclick = () => printDocs([docHTML({
-    title: 'التحصيلات' + (f === 'due' ? ' — المستحق قريبًا' : f === 'pending' ? ' — شيكات معلقة' : f === 'collected' ? ' — المحصل' : ''),
+    title: 'التحصيلات' + (f === 'due' ? ' — المستحق قريبًا' : f === 'pending' ? ' — شيكات معلّقة' : f === 'collected' ? ' — المحصّل' : ''),
     subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
     head: ['العميل', 'المبلغ', 'النوع', 'الاستحقاق', 'الحالة'],
     align: ['d', 'n', '', '', ''],
