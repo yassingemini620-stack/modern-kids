@@ -114,6 +114,7 @@ async function invoiceListPage(view, kind) {
   <div class="page-title">${title}
     <div class="sp">${canNew ? `<a class="btn" href="#/${kind === 'return' ? 'returns' : 'invoices'}/new">+ ${kind === 'return' ? 'مرتجع' : 'فاتورة'}</a>` : ''}</div>
   </div>
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-inv">طباعة القائمة</button></div>
   <div class="search"><input class="inp" id="q" placeholder="ابحث برقم الفاتورة أو العميل" value="${esc(q)}"></div>
   <div class="card" style="padding:0;overflow:hidden">
     <div class="tbl-wrap"><table class="tbl">
@@ -131,6 +132,16 @@ async function invoiceListPage(view, kind) {
   const inp = document.getElementById('q');
   let t;
   inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.app['_q_' + kind] = inp.value.trim(); invoiceListPage(view, kind); }, 350); };
+  const pi = document.getElementById('pr-inv');
+  if (pi) pi.onclick = () => printDocs([docHTML({
+    title: kind === 'return' ? 'المرتجعات' : 'الفواتير',
+    subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
+    head: ['رقم', 'العميل', 'التاريخ', 'القطع', 'الإجمالي', 'الحالة'],
+    align: ['', 'd', '', 'n', 'n', ''],
+    rows: (rows || []).map(r => [esc(r.number), esc(r.customer_name || ''), fmtDate(r.invoice_date),
+      nf(r.qty_total, 0), money(r.total), r.status === 'void' ? 'ملغاة' : 'سارية']),
+    foot: ['', 'الإجمالي', '', '', money((rows || []).reduce((a, r) => a + Number(r.total || 0), 0)), '']
+  })]);
 }
 PAGES.invoices = (v, id) => (id === 'new' ? invoiceEditor(v, 'invoice') : (id ? invoiceView(v, id) : invoiceListPage(v, 'invoice')));
 PAGES.returns = (v, id) => (id === 'new' ? invoiceEditor(v, 'return') : (id ? invoiceView(v, id) : invoiceListPage(v, 'return')));
@@ -364,6 +375,7 @@ async function paymentsList(view) {
   <div class="page-title">التحصيلات
     <div class="sp">${can('payments.create') ? '<a class="btn" href="#/payments/new">+ تحصيل</a>' : ''}</div>
   </div>
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-pay">طباعة التحصيلات</button></div>
   <div class="row" style="margin-bottom:10px">
     ${[['all', 'الكل'], ['due', 'مستحق قريبًا'], ['pending', 'شيكات معلّقة'], ['collected', 'محصّل']].map(([k, l]) =>
       `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
@@ -382,6 +394,18 @@ async function paymentsList(view) {
     </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا يوجد سجل</div></td></tr>'}
   </table></div></div>
   <div class="tiny muted">إجمالي المحصّل في القائمة: <b>${money(sum)}</b></div>`;
+  const pp = document.getElementById('pr-pay');
+  if (pp) pp.onclick = () => printDocs([docHTML({
+    title: 'التحصيلات' + (f === 'due' ? ' — المستحق قريبًا' : f === 'pending' ? ' — شيكات معلقة' : f === 'collected' ? ' — المحصل' : ''),
+    subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
+    head: ['العميل', 'المبلغ', 'النوع', 'الاستحقاق', 'الحالة'],
+    align: ['d', 'n', '', '', ''],
+    rows: (rows || []).map(r => [esc(r.customer_name || ''), money(r.amount),
+      r.method === 'cheque' ? 'شيك ' + esc(r.cheque_no || '') : (r.method === 'cash' ? 'نقدي' : esc(r.method)),
+      r.due_date ? fmtDate(r.due_date) : fmtDate(r.pay_date),
+      r.status === 'collected' ? 'محصل' : r.status === 'pending' ? 'معلق' : r.status === 'bounced' ? 'مرتجع' : 'ملغي']),
+    foot: ['الإجمالي', money((rows || []).reduce((a, r) => a + Number(r.amount || 0), 0)), '', '', '']
+  })]);
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.app._payFilter = b.dataset.f; route(); });
   view.querySelectorAll('[data-collect]').forEach(b => b.onclick = () => confirmBox('تحصيل الشيك', 'تم تحصيل الشيك فعليًا؟', async () => {
     try { await rpc('api_collect_payment', { p_id: b.dataset.collect, p_date: todayISO() }); ok('تم التحصيل'); route(); } catch (e) { err(e); }
