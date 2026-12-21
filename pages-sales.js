@@ -522,7 +522,7 @@ async function paymentsList(view) {
       <td>${r.status === 'pending' && can('payments.collect') ? `<button class="btn sm g" data-collect="${r.id}">تحصيل</button>` : ''}</td>
     </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا يوجد سجل</div></td></tr>'}
   </table></div></div></div>
-  <div class="tiny muted">إجمالي المحصّل في القائمة: <b>${money(sum)}</b></div>`;
+  <div class="small muted" style="margin-top:8px">إجمالي المحصّل المعروض: <b>${money(sum)}</b></div>`;
   bindTA(Object.assign({}, TA.payments));
   const pp = document.getElementById('pr-pay');
   if (pp) pp.onclick = () => printDocs([docHTML({
