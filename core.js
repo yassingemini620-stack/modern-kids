@@ -146,7 +146,7 @@ function setting(k, d) { return (S.app && S.app[k] != null) ? S.app[k] : d; }
 
 async function customersList(q) {
   let path = 'v_customer_balances?select=*&order=name.asc&limit=2000';
-  if (q) path += '&or=(name.ilike.*' + enc(q) + '*,shop_name.ilike.*' + enc(q) + '*,phone.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*)';
+  if (q) path = 'v_customer_balances?select=*&order=name.asc&limit=15&or=(name.ilike.*' + enc(q) + '*,shop_name.ilike.*' + enc(q) + '*,phone.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*)';
   return sel(path);
 }
 async function itemsList(q) {
