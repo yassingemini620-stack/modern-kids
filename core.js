@@ -62,6 +62,28 @@ function fmtDate(iso) {
   const p = String(iso).slice(0, 10).split('-');
   return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
 }
+
+/* ---------- dates: day-first (dd/mm/yyyy) ---------- */
+function dISO(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  if (!m) return '';
+  let d = +m[1], mo = +m[2], y = +m[3];
+  if (y < 100) y += 2000;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+  return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function balDir(b) {
+  b = Number(b || 0);
+  return b > 0.004 ? { c: 'r', l: 'عليه', t: 'مديونية على العميل' }
+    : b < -0.004 ? { c: 'g', l: 'له', t: 'رصيد للعميل عندنا' }
+      : { c: 'm', l: 'لا شيء', t: 'الحساب مسدد بالكامل' };
+}
 function fmtDateAr(iso) { return arNum(fmtDate(iso)); }
 function periodPresets() {
   const t = todayISO();
