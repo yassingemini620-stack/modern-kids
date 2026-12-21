@@ -203,12 +203,12 @@ async function invoiceEditor(view, kind) {
   function drawLines() {
     tb.innerHTML = st.lines.map((l, i) => {
       const it = itemMap[l.item_code];
-      const stock = it ? Number(it.stock_qty || 0) : null;
+      const stock = it ? Number(it.qty_available != null ? it.qty_available : it.stock_qty || 0) : null;
       return `<tr data-i="${i}">
       <td class="n"><input data-f="item_code" value="${esc(l.item_code)}" placeholder="الكود" list="item-codes">
         <datalist id="item-codes">${items.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</datalist></td>
       <td><input data-f="item_desc" value="${esc(l.item_desc)}" placeholder="اسم الصنف">
-        ${stock !== null ? `<div class="stockhint">رصيد الموديل: ${nf(stock, 0)}</div>` : ''}</td>
+        ${stock !== null ? `<div class="stockhint">المتاح بعد الحجز: ${nf(stock, 0)}</div>` : ''}</td>
       <td class="n"><input data-f="qty" inputmode="decimal" value="${l.qty}"></td>
       <td class="n"><input data-f="price" inputmode="decimal" value="${l.price}" ${canPrice ? '' : 'disabled'}></td>
       ${canDisc ? `<td class="n"><input data-f="discount_pct" inputmode="decimal" value="${l.discount_pct}"></td>` : ''}
