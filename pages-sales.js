@@ -150,7 +150,6 @@ PAGES.returns = (v, id) => (id === 'new' ? invoiceEditor(v, 'return') : (id ? in
 async function invoiceEditor(view, kind) {
   if (kind === 'return' && !can('returns.create')) { view.innerHTML = '<div class="empty">لا تملك صلاحية</div>'; return; }
   if (kind === 'invoice' && !can('invoices.create')) { view.innerHTML = '<div class="empty">لا تملك صلاحية</div>'; return; }
-  const custs = await customersList('');
   const items = await itemsList('');
   const itemMap = {};
   items.forEach(i => { itemMap[i.code] = i; if (i.barcode) itemMap[i.barcode] = i; });
@@ -290,6 +289,10 @@ async function invoiceEditor(view, kind) {
     cs.value = c.name;
     resBox.style.display = 'none';
     showSelected(c);
+    try {
+      const r = selBox.getBoundingClientRect();
+      if (r.bottom > window.innerHeight || r.top < 0) selBox.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch (e) { }
   }
   function showResults(list, q) {
     if (!list.length) {
@@ -320,7 +323,7 @@ async function invoiceEditor(view, kind) {
     const q = cs.value.trim();
     st.customer_id = '';
     selBox.innerHTML = '';
-    if (q.length < 2) { resBox.style.display = 'none'; return; }
+    if (q.length < 1) { resBox.style.display = 'none'; return; }
     const my = ++seq;
     stimer = setTimeout(async () => {
       try {
