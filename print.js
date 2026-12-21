@@ -101,6 +101,62 @@ function fmtDateY(iso) {
   const p = String(iso).slice(0, 10).split('-');
   return p.length === 3 ? arNum(p[0] + '/' + p[1] + '/' + p[2]) : String(iso);
 }
+function mergeLines(lines) {
+  const out = [], idx = {};
+  (lines || []).forEach(l => {
+    const k = String(l.item_code || '').trim();
+    if (!k) { out.push(Object.assign({}, l)); return; }
+    if (idx[k] != null) {
+      const t = out[idx[k]];
+      t.qty = Number(t.qty || 0) + Number(l.qty || 0);
+      t.line_total = Number(t.line_total || 0) + Number(l.line_total || 0);
+    } else { idx[k] = out.length; out.push(Object.assign({}, l)); }
+  });
+  return out;
+}
+const PAIR_CSS = `
+.pk-pair{display:flex;gap:3mm;align-items:flex-start;page-break-after:always;width:100%}
+.pk-pair:last-child{page-break-after:auto}
+.pk-pair>.pk{width:49.2%;padding:4mm 2.5mm}
+.pk-pair>.pk+.pk{border-right:1px dashed #999}
+.pk-pair .pk-page{page-break-after:auto}
+.pk-pair .pk-head img{height:14mm}
+.pk-pair .pk-brand{font-size:14pt}
+.pk-pair .pk-title{font-size:11pt}
+.pk-pair .pk-title b{font-size:12pt}
+.pk-pair .pk-tbl{font-size:6.8pt}
+.pk-pair .pk-tbl th{font-size:6.4pt;padding:1mm .6mm}
+.pk-pair .pk-tbl td{padding:1mm .6mm}
+.pk-pair .pk-tbl td.desc{font-size:6.8pt}
+.pk-pair .pk-meta{font-size:7.4pt}
+.pk-pair .pk-meta td{padding:1mm 1.2mm}
+.pk-pair .pk-qty{font-size:7.8pt}
+.pk-pair .pk-words{font-size:7.6pt;margin:1.2mm 0 1.6mm}
+.pk-pair .pk-bal{font-size:7.8pt}
+.pk-pair .pk-sum{font-size:7.2pt}
+.pk-pair .pk-sign{font-size:7.4pt;margin-top:8mm}
+.pk-pair .pk-foot{font-size:6pt;margin-top:6mm}
+.pk-sum2{width:100%;border-collapse:collapse;font-size:7.8pt;margin-top:1.5mm}
+.pk-sum2 td{padding:1mm 1.5mm;border-bottom:1px dotted #bbb}
+.pk-sum2 td:first-child{font-weight:700;width:52%}
+.pk-sum2 td:last-child{text-align:left;font-variant-numeric:tabular-nums;direction:ltr}
+.pk-sum2 tr.big td{font-size:8.6pt;font-weight:800;border-bottom:1px solid #333;border-top:1px solid #333}
+`;
+function invoicePairHTML(inv, lines, cust, o) {
+  o = o || {};
+  const merged = mergeLines(lines);
+  const per = o.perPage || 13;
+  const pages = Math.max(1, Math.ceil(merged.length / per));
+  let out = '';
+  for (let p = 0; p < pages; p++) {
+    const chunk = merged.slice(p * per, (p + 1) * per);
+    out += '<div class="pk-pair">' +
+      invoiceHTML(inv, chunk, cust, Object.assign({}, o, { copy: 'owner', withBalance: true, page: p + 1, pages, totalLines: merged.length })) +
+      invoiceHTML(inv, chunk, cust, Object.assign({}, o, { copy: 'customer', withBalance: false, page: p + 1, pages, totalLines: merged.length })) +
+      '</div>';
+  }
+  return out;
+}
 function invoiceHTML(inv, lines, cust, o) {
   o = o || {};
   const isOwner = o.copy === 'owner';
@@ -162,7 +218,21 @@ function invoiceHTML(inv, lines, cust, o) {
     <td class="l">الساعة : <b>${clock}</b></td>
   </tr></table>`;
 
-  const totalBlock = isOwner ? `
+  const dpct = Number(inv.discount_pct || 0);
+  const totalBlock = isOwner ? (disc > 0 ? `
+    <div class="pk-sum2">
+      <table class="pk-sum2">
+        <tr><td>إجمالي عدد القطع</td><td>${nf(qty, 3)}</td></tr>
+        <tr><td>الإجمالي قبل الخصم</td><td>${nf(sub, 3)}</td></tr>
+        <tr><td>خصم${dpct ? ' (' + nf(dpct, 0) + '%)' : ''}</td><td>${nf(disc, 3)}</td></tr>
+        <tr class="big"><td>إجمالي الفاتورة</td><td>${nf(total, 3)}</td></tr>
+        <tr><td>تاريخ آخر حركة</td><td>${o.lastMove ? fmtDate(o.lastMove) : '—'}</td></tr>
+        ${o.withBalance ? `
+        <tr><td>الرصيد السابق</td><td>${nf(o.prevBalance, 3)}</td></tr>
+        <tr><td>الرصيد الحالي</td><td>${nf(Number(o.prevBalance || 0) + total, 3)}</td></tr>` : ''}
+      </table>
+    </div>
+    <div class="pk-words">${wordsAr(total)}</div>` : `
     <div class="pk-qty">إجمالي عدد القطع : <span class="num-ltr">${nf(qty, 3)}</span></div>
     <div class="pk-words">${wordsAr(total)}</div>
     <div class="pk-bal">
@@ -171,7 +241,7 @@ function invoiceHTML(inv, lines, cust, o) {
       ${o.withBalance ? `
       <div class="r"><span>الرصيد السابق : <span class="num-ltr">${nf(o.prevBalance, 3)}</span></span><span></span></div>
       <div class="r big"><span>الرصيد الحالي : <span class="num-ltr">${nf(Number(o.prevBalance || 0) + total, 3)}</span></span><span></span></div>` : ''}
-    </div>` : `
+    </div>`) : `
     <table class="pk-tbl" style="margin-top:0"><tr class="sum">
       <td colspan="2" class="desc"><b>الإجمالي</b></td><td class="n"><b>${nf(qty, 0)}</b></td><td></td><td class="n"><b>${nf(total)}</b></td></tr></table>
     <table class="pk-sum"><tr>
@@ -187,7 +257,7 @@ function invoiceHTML(inv, lines, cust, o) {
     <table class="pk-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>
     ${totalBlock}
     <div class="pk-sign"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
-    ${pkFoot(1, 1)}
+    ${pkFoot(o.page || 1, o.pages || 1)}
   </div>`;
 }
 
@@ -215,7 +285,7 @@ function voucherHTML(v) {
 
 function printDocs(htmls) {
   const area = document.getElementById('print-area');
-  area.innerHTML = `<style>${PRINT_CSS}</style>` + htmls.join('');
+  area.innerHTML = `<style>${PRINT_CSS}${PAIR_CSS}</style>` + htmls.join('');
   setTimeout(() => { window.print(); }, 60);
 }
 window.addEventListener('afterprint', () => { document.getElementById('print-area').innerHTML = ''; });
