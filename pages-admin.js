@@ -16,14 +16,16 @@ async function customersPage(view) {
     <tr><th>العميل</th><th>التليفون</th><th>المبيعات</th><th>المحصّل</th><th>الرصيد</th></tr>
     ${(rows || []).map(r => `<tr>
       <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
-        <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div></td>
+        <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div>
+        ${r.period_purchases ? `<div class="tiny muted">مشتريات الفترة: ${money(r.period_purchases)}</div>` : ''}</td>
       <td class="tiny num-ltr">${esc(r.phone || '—')}</td>
       <td class="n">${money(r.sales_total)}</td>
       <td class="n">${money(r.collected_total)}</td>
       <td class="n"><b style="color:${Number(r.balance) > 0 ? 'var(--bad)' : 'inherit'}">${money(r.balance)}</b></td>
     </tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا عملاء</div></td></tr>'}
   </table></div></div></div>
-  <div class="tiny muted">${intf((rows || []).length)} عميل — إجمالي المديونية: <b>${money(debt)}</b></div>`;
+  <div class="tiny muted">${intf((rows || []).length)} عميل — إجمالي المديونية: <b>${money(debt)}</b></div>
+  <div class="tiny muted" style="margin-top:4px">«مشتريات الفترة» رقم من ملفه القديم (إجمالي مشتريات خلال فترة)، مش مديونية ومش داخل في الرصيد.</div>`;
   bindTA(Object.assign({}, TA.customers));
   const add = document.getElementById('add');
   if (add) add.onclick = () => customerForm(null);
