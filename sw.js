@@ -1,5 +1,5 @@
-const CACHE = 'mk-v53';
-const SHELL = ['./', './index.html', './styles.css?v=53', './core.js?v=53', './print.js?v=53', './pages-sales.js?v=53', './pages-stock.js?v=53', './pages-admin.js?v=53', './pages-customer.js?v=53', './ta.js?v=53', './pages-prep.js?v=53', './vendor/qrcode.min.js', './vendor/jsqr.js', './app.js?v=53', './assets/logo.png', './manifest.webmanifest','./version.json'];
+const CACHE = 'mk-v54';
+const SHELL = ['./', './index.html', './styles.css?v=54', './core.js?v=54', './print.js?v=54', './pages-sales.js?v=54', './pages-stock.js?v=54', './pages-admin.js?v=54', './pages-customer.js?v=54', './ta.js?v=54', './pages-prep.js?v=54', './vendor/qrcode.min.js', './vendor/jsqr.js', './app.js?v=54', './assets/logo.png', './manifest.webmanifest','./version.json'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()).catch(() => {}));
 });
