@@ -170,3 +170,7 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
   .no-print{display:none!important}
   @page{size:A4;margin:8mm}
 }
+
+/* customer history: keep numbers and dates on one line, scroll instead of squeezing */
+.tbl.hist td.n, .tbl.hist td.tiny, .tbl.hist th { white-space: nowrap }
+@media (max-width: 560px) { .tbl.hist { min-width: 620px } }
