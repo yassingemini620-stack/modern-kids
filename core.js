@@ -205,6 +205,8 @@ const ROUTES = [
   { id: 'customers', label: 'العملاء', icon: '👥', perm: 'customers.view' },
   { id: 'items', label: 'الأصناف', icon: '📦', perm: 'items.view' },
   { id: 'inventory', label: 'المخزن', icon: '🏬', perm: 'inventory.view' },
+  { id: 'prepare', label: 'تحضير', icon: '📷', perm: 'inventory.move' },
+  { id: 'qr', label: 'QR', icon: '🔳', perm: 'items.view' },
   { id: 'orders', label: 'الطلبات', icon: '📋', perm: 'orders.view' },
   { id: 'reports', label: 'التقارير', icon: '📊', perm: 'reports.sales' },
   { id: 'staff', label: 'الموظفون', icon: '🔑', perm: 'staff.view' },
