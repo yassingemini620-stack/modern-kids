@@ -22,7 +22,7 @@ PAGES.items = async function (view) {
       <td class="n"><b>${nf(i.stock_qty, 0)}</b>
         <div class="tiny muted">${i.min_qty && i.stock_qty <= i.min_qty ? '<span class="pill r">تحت الحد</span>' : ''}</div></td>
       ${showCost ? `<td class="n">${money(i.cost_price)}</td>` : ''}
-      <td class="n">${money(i.wholesale_price)}</td>
+      <td class="n">${money(i.wholesale_price)}${i.pack_label ? `<div class="tiny muted">ثري ${esc(i.pack_label)}</div>` : ''}</td>
       <td class="row" style="gap:4px">${can('items.edit') ? `<button class="btn sm ghost" data-edit="${i.id}">تعديل</button>` : ''}
         ${can('inventory.move') ? `<button class="btn sm line" data-move="${i.id}">حركة</button>` : ''}</td>
     </tr>`).join('')}
@@ -72,6 +72,11 @@ function itemForm(item) {
       <div class="field"><label>سعر القطاعي</label><input class="inp" id="i-retail" inputmode="decimal" value="${it.retail_price || ''}"></div>
     </div>
     <div class="grid g3">
+      <div class="field"><label>الثري (السعر/العدد)</label><input class="inp" id="i-packlabel" value="${esc(it.pack_label || '')}" placeholder="385/5"></div>
+      <div class="field"><label>قطع الثري</label><input class="inp" id="i-packqty" inputmode="decimal" value="${it.pack_qty || ''}"></div>
+      <div class="field"><label>سعر الثري</label><input class="inp" id="i-packprice" inputmode="decimal" value="${it.pack_price || ''}"></div>
+    </div>
+    <div class="grid g3">
       <div class="field"><label>حد التنبيه</label><input class="inp" id="i-min" inputmode="decimal" value="${it.min_qty || 0}"></div>
       <div class="field"><label>التصنيف</label><input class="inp" id="i-cat" value="${esc(it.category || '')}"></div>
       <div class="field"><label>الباركود</label><input class="inp" id="i-bar" value="${esc(it.barcode || '')}"></div>
@@ -93,7 +98,10 @@ function itemForm(item) {
           retail_price: box.querySelector('#i-retail').value || '',
           min_qty: Number(box.querySelector('#i-min').value || 0),
           category: box.querySelector('#i-cat').value.trim(), barcode: box.querySelector('#i-bar').value.trim(),
-          stock_qty: Number((box.querySelector('#i-qty') || {}).value || 0)
+          stock_qty: Number((box.querySelector('#i-qty') || {}).value || 0),
+          pack_label: box.querySelector('#i-packlabel').value.trim(),
+          pack_qty: box.querySelector('#i-packqty').value || '',
+          pack_price: box.querySelector('#i-packprice').value || ''
         };
         try { await rpc('api_save_item', { p }); closeModal(); ok('تم الحفظ'); route(); } catch (e) { err(e); }
       };
