@@ -388,6 +388,25 @@ async function invoiceEditor(view, kind) {
   drawLines();
 
   const _q = (S.route && S.route.query) || {};
+  if (_q.from) {
+    try {
+      const src = (await sel('v_invoice_list', 'select=*&id=eq.' + enc(_q.from)))[0];
+      if (src) {
+        if (src.customer_id) {
+          const cu = (await sel('v_customer_balances', 'select=*&id=eq.' + enc(src.customer_id)))[0];
+          if (cu) pick(cu);
+        }
+        const ls = await sel('invoice_lines', 'select=*&invoice_id=eq.' + enc(_q.from) + '&order=position.asc');
+        if (ls && ls.length) {
+          st.lines = ls.map(l => ({
+            item_id: l.item_id || '', item_code: l.item_code || '', item_desc: l.item_desc || '',
+            colour: l.colour || '', qty: l.qty, price: l.price, discount_pct: 0, discount_value: 0
+          }));
+          drawLines();
+        }
+      }
+    } catch (e) { }
+  }
   if (_q.cust) {
     try {
       const cu = (await sel('v_customer_balances', 'select=*&id=eq.' + enc(_q.cust)))[0];
