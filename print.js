@@ -90,11 +90,6 @@ function balCell(v) {
   const lbl = n > 0.004 ? 'عليه' : (n < -0.004 ? 'له' : '');
   return abs + (lbl ? ' <span class="bal-lbl">' + lbl + '</span>' : '');
 }
-function balNote(v) {
-  const n = Number(v || 0);
-  if (n < -0.004) return '<div class="bal-note">«له» يعني المبلغ ده مستحق للعميل عندنا</div>';
-  return '';
-}
 function pkHead() {
   return `<div class="pk-head"><img src="assets/logo.png" alt=""><div class="pk-brand">Modern Kids</div></div>`;
 }
@@ -178,7 +173,6 @@ const PAIR_CSS = `
 .pk-pair .pk-foot{font-size:5.4pt;margin-top:3mm;padding-top:0.8mm}
 .pk-cont{text-align:center;font-size:8pt;font-weight:700;margin-top:2mm;padding-top:1mm;border-top:1px dashed #666}
 .pk-pair .bal-lbl{font-weight:800;color:#111}
-.pk-pair .bal-note{font-size:6.4pt;color:#333;text-align:center;margin-top:0.8mm}
 `;
 const A4_LIMIT_PX = 275 * 96 / 25.4; /* A4 height minus 8mm margins, less 6mm safety so a sheet never spills */
 function pairTooTall(inv, lines, cust, o, per) {
@@ -292,7 +286,6 @@ function invoiceHTML(inv, lines, cust, o) {
         <tr><td>الرصيد السابق</td><td>${balCell(o.prevBalance)}</td></tr>
         <tr><td>الرصيد الحالي</td><td>${balCell(Number(o.prevBalance || 0) + total)}</td></tr>` : ''}
       </table>
-      ${o.withBalance ? balNote(Number(o.prevBalance || 0) + total) : ''}
     </div>
     <div class="pk-words">${wordsAr(total)}</div>` : `
     <div class="pk-qty">إجمالي عدد القطع : <span class="num-ltr">${nf(qty, 3)}</span></div>
@@ -303,7 +296,6 @@ function invoiceHTML(inv, lines, cust, o) {
       ${o.withBalance ? `
       <div class="r"><span>الرصيد السابق : <span class="num-ltr">${balCell(o.prevBalance)}</span></span><span></span></div>
       <div class="r big"><span>الرصيد الحالي : <span class="num-ltr">${balCell(Number(o.prevBalance || 0) + total)}</span></span><span></span></div>` : ''}
-      ${o.withBalance ? balNote(Number(o.prevBalance || 0) + total) : ''}
     </div>`) : `
     <table class="pk-tbl" style="margin-top:0"><tr class="sum">
       <td colspan="2" class="desc"><b>الإجمالي</b></td><td class="n"><b>${nf(qty, 0)}</b></td><td></td><td class="n"><b>${nf(total)}</b></td></tr></table>
