@@ -340,7 +340,7 @@ async function orderView(view, id) {
       <div><div class="tiny muted">التاريخ / الحالة</div><b>${fmtDate(r.order_date)}</b>
         <div><span class="pill ${rd.ready ? 'g' : 'o'}">${rd.ready ? 'جاهز بالكامل من المخزن' : 'ناقص من المخزن'}</span></div></div>
     </div>
-    <div class="totbox" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="totbox g3t">
       <div class="r"><span>الإجمالي</span><b>${money(r.total)}</b></div>
       <div class="r"><span>العربون</span><b>${money(r.deposit)}</b></div>
       <div class="r"><span>المتبقي</span><b>${money(r.remaining)}</b></div>
