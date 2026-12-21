@@ -1,0 +1,248 @@
+/* ===== Modern Kids — core ===== */
+const SUPABASE_URL = 'https://ekvwefdmkzbarjugtabq.supabase.co';
+const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVrdndlZmRta3piYXJqdWd0YWJxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4MDQzNjIsImV4cCI6MjExMzM4MDM2Mn0.nDX3diA6T5zK3ozNjwf0mSqomOR-zkrKg89GdxUoA98';
+
+const S = {
+  token: localStorage.getItem('mk_token') || '',
+  staff: null,
+  route: { page: 'dashboard', id: null },
+  cache: {},
+  app: {}
+};
+
+/* ---------- api ---------- */
+async function api(path, opts = {}) {
+  const headers = Object.assign({
+    apikey: ANON_KEY,
+    Authorization: 'Bearer ' + ANON_KEY,
+    'x-session-token': S.token,
+    'Content-Type': 'application/json'
+  }, opts.headers || {});
+  const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, opts, { headers }));
+  const txt = await res.text();
+  if (!res.ok) {
+    let msg = txt;
+    try { const j = JSON.parse(txt); msg = j.message || j.hint || txt; } catch (e) {}
+    throw new Error(msg || ('HTTP ' + res.status));
+  }
+  if (!txt) return null;
+  try { return JSON.parse(txt); } catch (e) { return txt; }
+}
+const rpc = (fn, args = {}) => api('rpc/' + fn, { method: 'POST', body: JSON.stringify(args) });
+const sel = (table, q) => api(table + (q ? '?' + q : ''));
+const enc = encodeURIComponent;
+
+/* ---------- permissions ---------- */
+function can(p) {
+  if (!S.staff) return false;
+  if (S.staff.is_admin) return true;
+  return (S.staff.perms || []).indexOf(p) >= 0;
+}
+const canAny = (...ps) => ps.some(can);
+
+/* ---------- formatting ---------- */
+const AR_D = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+const arNum = s => String(s).replace(/[0-9]/g, d => AR_D[+d]);
+const nf = (v, d = 2) => (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const money = v => nf(v, 2);
+const intf = v => nf(v, 0);
+const pct = v => (v == null ? '—' : nf(v, 1) + '%');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function todayISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function addDays(iso, n) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const p = String(iso).slice(0, 10).split('-');
+  return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+}
+function fmtDateAr(iso) { return arNum(fmtDate(iso)); }
+function periodPresets() {
+  const t = todayISO();
+  const d = new Date(t + 'T00:00:00');
+  const mStart = t.slice(0, 8) + '01';
+  const prevMEnd = addDays(mStart, -1);
+  const prevMStart = prevMEnd.slice(0, 8) + '01';
+  return {
+    thisMonth: { from: mStart, to: t, label: 'هذا الشهر' },
+    lastMonth: { from: prevMStart, to: prevMEnd, label: 'الشهر الماضي' },
+    last30: { from: addDays(t, -29), to: t, label: 'آخر ٣٠ يوم' },
+    last7: { from: addDays(t, -6), to: t, label: 'آخر ٧ أيام' },
+    year: { from: d.getFullYear() + '-01-01', to: t, label: 'هذه السنة' }
+  };
+}
+
+/* ---------- ui ---------- */
+function toast(msg, kind) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast on ' + (kind || '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'toast ' + (kind || ''); }, 2600);
+}
+function ok(m) { toast(m, 'ok'); }
+function bad(m) { toast(m, 'err'); }
+function err(e) { console.error(e); bad(e && e.message ? e.message : String(e)); }
+
+function openModal(html, opts) {
+  const back = document.getElementById('modal');
+  document.getElementById('modal-box').innerHTML = html;
+  back.hidden = false;
+  if (opts && opts.onMount) opts.onMount(document.getElementById('modal-box'));
+  return document.getElementById('modal-box');
+}
+function closeModal() { document.getElementById('modal').hidden = true; }
+document.addEventListener('click', e => {
+  if (e.target.id === 'modal') closeModal();
+});
+
+function confirmBox(title, text, onYes, yesLabel) {
+  openModal(`<h3>${esc(title)}</h3><p class="muted">${esc(text || '')}</p>
+    <div class="foot"><button class="btn ghost" id="cb-no">إلغاء</button>
+    <button class="btn r" id="cb-yes">${esc(yesLabel || 'تأكيد')}</button></div>`, {
+    onMount(box) {
+      box.querySelector('#cb-no').onclick = closeModal;
+      box.querySelector('#cb-yes').onclick = () => { closeModal(); onYes(); };
+    }
+  });
+}
+
+/* ---------- data helpers ---------- */
+async function loadAppSettings() {
+  const rows = await sel('settings', 'select=*');
+  S.app = {};
+  (rows || []).forEach(r => { S.app[r.key] = r.value; });
+  return S.app;
+}
+function setting(k, d) { return (S.app && S.app[k] != null) ? S.app[k] : d; }
+
+async function customersList(q) {
+  let path = 'v_customer_balances?select=*&order=name.asc&limit=2000';
+  if (q) path += '&or=(name.ilike.*' + enc(q) + '*,shop_name.ilike.*' + enc(q) + '*,phone.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*)';
+  return sel(path);
+}
+async function itemsList(q) {
+  let path = 'v_item_stock?select=*&order=name.asc&limit=2000';
+  if (q) path += '&or=(name.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*,barcode.eq.' + enc(q) + '*,colour.ilike.*' + enc(q) + '*)';
+  return sel(path);
+}
+
+/* ---------- auth ---------- */
+async function doLogin(name, pin) {
+  const r = await rpc('api_login', { p_name: name, p_pin: pin });
+  if (!r || !r.ok) {
+    const map = { no_user: 'الاسم غير موجود', bad_pin: 'كلمة السر غلط', inactive: 'الحساب موقوف', locked: 'الحساب مقفول مؤقتًا، حاول بعد ٥ دقائق' };
+    throw new Error(map[r && r.error] || 'تعذر الدخول');
+  }
+  S.token = r.token;
+  localStorage.setItem('mk_token', r.token);
+  S.staff = r.staff;
+  return r.staff;
+}
+async function boot() {
+  if (!S.token) return renderLogin();
+  try {
+    const r = await rpc('api_me');
+    if (!r || !r.ok) throw new Error('no session');
+    S.staff = r.staff;
+    await loadAppSettings();
+    renderShell();
+    route();
+  } catch (e) {
+    localStorage.removeItem('mk_token');
+    S.token = '';
+    renderLogin();
+  }
+}
+function renderLogin() {
+  document.getElementById('root').innerHTML = `
+  <div class="login-wrap"><div class="login-card">
+    <img src="assets/logo.png" alt="Modern Kids">
+    <h2>تسجيل الدخول</h2>
+    <div class="field"><label>الاسم</label>
+      <input class="inp" id="lg-name" autocomplete="username" placeholder="اكتب اسمك"></div>
+    <div class="field"><label>كلمة السر (٤ أرقام)</label>
+      <input class="inp pin-inp" id="lg-pin" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••"></div>
+    <div class="err" id="lg-err"></div>
+    <button class="btn wide" id="lg-go" style="margin-top:8px">دخول</button>
+  </div></div>`;
+  const go = async () => {
+    const name = document.getElementById('lg-name').value.trim();
+    const pin = document.getElementById('lg-pin').value.trim();
+    const errEl = document.getElementById('lg-err');
+    if (!name || !/^\d{4}$/.test(pin)) { errEl.textContent = 'اكتب الاسم وكلمة سر من ٤ أرقام'; return; }
+    const btn = document.getElementById('lg-go');
+    btn.disabled = true; btn.textContent = '...';
+    try {
+      await doLogin(name, pin);
+      await loadAppSettings();
+      renderShell();
+      location.hash = '#/dashboard';
+      route();
+    } catch (e) {
+      errEl.textContent = e.message;
+      btn.disabled = false; btn.textContent = 'دخول';
+    }
+  };
+  document.getElementById('lg-go').onclick = go;
+  document.getElementById('lg-pin').onkeydown = e => { if (e.key === 'Enter') go(); };
+  document.getElementById('lg-name').onkeydown = e => { if (e.key === 'Enter') document.getElementById('lg-pin').focus(); };
+  document.getElementById('lg-name').focus();
+}
+
+/* ---------- shell ---------- */
+const ROUTES = [
+  { id: 'dashboard', label: 'الرئيسية', icon: '🏠', perm: 'dashboard.view' },
+  { id: 'invoices', label: 'الفواتير', icon: '🧾', perm: 'invoices.view' },
+  { id: 'returns', label: 'المرتجعات', icon: '↩️', perm: 'returns.view' },
+  { id: 'payments', label: 'التحصيلات', icon: '💰', perm: 'payments.view' },
+  { id: 'customers', label: 'العملاء', icon: '👥', perm: 'customers.view' },
+  { id: 'items', label: 'الأصناف', icon: '📦', perm: 'items.view' },
+  { id: 'inventory', label: 'المخزن', icon: '🏬', perm: 'inventory.view' },
+  { id: 'orders', label: 'الطلبات', icon: '📋', perm: 'orders.view' },
+  { id: 'reports', label: 'التقارير', icon: '📊', perm: 'reports.sales' },
+  { id: 'staff', label: 'الموظفون', icon: '🔑', perm: 'staff.view' },
+  { id: 'settings', label: 'الإعدادات', icon: '⚙️', perm: 'settings.view' }
+];
+function visibleRoutes() {
+  return ROUTES.filter(r => can(r.perm) || (r.id === 'reports' && canAny('reports.sales', 'reports.customers', 'reports.inventory', 'reports.profit')));
+}
+function renderShell() {
+  const nav = visibleRoutes().map(r =>
+    `<a href="#/${r.id}" data-nav="${r.id}"><span class="ico">${r.icon}</span><span>${r.label}</span></a>`).join('');
+  document.getElementById('root').innerHTML = `
+  <div class="topbar">
+    <img src="assets/logo.png" alt="Modern Kids">
+    <div class="who"><b>${esc(S.staff.name)}</b>${esc(S.staff.job_title || (S.staff.is_admin ? 'مدير' : 'موظف'))}</div>
+    <button class="btn sm ghost" id="btn-out">خروج</button>
+  </div>
+  <nav class="nav">${nav}</nav>
+  <div class="wrap" id="view"></div>`;
+  document.getElementById('btn-out').onclick = () => confirmBox('خروج', 'تسجيل الخروج من الحساب؟', async () => {
+    try { await rpc('api_logout'); } catch (e) {}
+    localStorage.removeItem('mk_token'); S.token = ''; S.staff = null; renderLogin();
+  }, 'خروج');
+}
+function route() {
+  const raw = (location.hash || '#/dashboard').replace(/^#\//, '');
+  const [pathPart, queryPart] = raw.split('?');
+  const [page, id] = pathPart.split('/');
+  const query = {};
+  if (queryPart) queryPart.split('&').forEach(kv => { const [k, v] = kv.split('='); if (k) query[decodeURIComponent(k)] = decodeURIComponent(v || ''); });
+  S.route = { page: page || 'dashboard', id: id || null, query };
+  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === S.route.page));
+  const view = document.getElementById('view');
+  if (!view) return;
+  const fn = window.PAGES && window.PAGES[S.route.page];
+  if (!fn) { view.innerHTML = '<div class="empty">الصفحة غير موجودة</div>'; return; }
+  view.innerHTML = '<div class="empty">جارٍ التحميل…</div>';
+  Promise.resolve(fn(view, S.route.id)).catch(e => { err(e); view.innerHTML = '<div class="empty">حصل خطأ في التحميل</div>'; });
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
