@@ -163,6 +163,7 @@ const PAIR_CSS = `
 .pk-sum2 tr.big td{font-size:7.4pt}
 .pk-pair .pk-sign{font-size:6.4pt;margin-top:5mm}
 .pk-pair .pk-foot{font-size:5.4pt;margin-top:3mm;padding-top:0.8mm}
+.pk-cont{text-align:center;font-size:8pt;font-weight:700;margin-top:2mm;padding-top:1mm;border-top:1px dashed #666}
 `;
 const A4_LIMIT_PX = 281 * 96 / 25.4; /* A4 height minus 8mm margins top and bottom */
 function pairTooTall(inv, lines, cust, o, per) {
@@ -193,8 +194,8 @@ function invoicePairHTML(inv, lines, cust, o) {
   for (let p = 0; p < pages; p++) {
     const chunk = merged.slice(p * per, (p + 1) * per);
     out += '<div class="pk-pair">' +
-      invoiceHTML(inv, chunk, cust, Object.assign({}, o, { copy: 'owner', withBalance: true, page: p + 1, pages, totalLines: merged.length })) +
-      invoiceHTML(inv, chunk, cust, Object.assign({}, o, { copy: 'customer', withBalance: false, page: p + 1, pages, totalLines: merged.length })) +
+      invoiceHTML(inv, chunk, cust, Object.assign({}, o, { copy: 'owner', withBalance: true, page: p + 1, pages, totalLines: merged.length, isLast: p === pages - 1 })) +
+      invoiceHTML(inv, chunk, cust, Object.assign({}, o, { copy: 'customer', withBalance: false, page: p + 1, pages, totalLines: merged.length, isLast: p === pages - 1 })) +
       '</div>';
   }
   return out;
@@ -212,6 +213,7 @@ function invoiceHTML(inv, lines, cust, o) {
     const price = Number(l.price || 0);
     const dp = Number(l.discount_pct || 0), dv = Number(l.discount_value || 0);
     const after = price * (1 - dp / 100) - (l.qty ? dv / l.qty : 0);
+    const val = Math.round((Number(l.qty || 0) * after) * 100) / 100;
     if (isOwner) {
       return `<tr>
         <td class="cod">${esc(l.item_code || '')}</td>
@@ -221,14 +223,14 @@ function invoiceHTML(inv, lines, cust, o) {
         <td class="n">${nf(dv)}</td>
         <td class="n">${nf(dp, 0)}</td>
         <td class="n">${nf(after)}</td>
-        <td class="n">${nf(l.line_total)}</td></tr>`;
+        <td class="n">${nf(val)}</td></tr>`;
     }
     return `<tr>
       <td class="cod">${esc(l.item_code || '')}</td>
       <td class="desc">${esc(l.item_desc || '')}${l.colour ? ' — ' + esc(l.colour) : ''}</td>
       <td class="n">${nf(l.qty, 0)}</td>
       <td class="n">${nf(price)}</td>
-      <td class="n">${nf(l.line_total)}</td></tr>`;
+      <td class="n">${nf(val)}</td></tr>`;
   }).join('');
 
   const head = isOwner
@@ -297,7 +299,7 @@ function invoiceHTML(inv, lines, cust, o) {
     <div class="pk-title">${title} <b>${arNum(inv.number)}</b></div>
     ${meta}
     <table class="pk-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>
-    ${totalBlock}
+    ${o.isLast === false ? '<div class="pk-cont">يتبع …</div>' : totalBlock}
     <div class="pk-sign"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
     ${pkFoot(o.page || 1, o.pages || 1)}
   </div>`;
