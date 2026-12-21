@@ -96,6 +96,11 @@ function pkFoot(page, total) {
 }
 
 /* invoice: kind 'owner' (with balance) or 'customer' (no balance) */
+function fmtDateY(iso) {
+  if (!iso) return '—';
+  const p = String(iso).slice(0, 10).split('-');
+  return p.length === 3 ? arNum(p[0] + '/' + p[1] + '/' + p[2]) : String(iso);
+}
 function invoiceHTML(inv, lines, cust, o) {
   o = o || {};
   const isOwner = o.copy === 'owner';
@@ -137,7 +142,7 @@ function invoiceHTML(inv, lines, cust, o) {
   <table class="pk-meta"><tr>
     <td class="r">اسم العميل : <b>${esc(cust.name || '')}</b></td>
     <td class="c">كود العميل : <b>${esc(cust.code || cust.legacy_code || '—')}</b></td>
-    <td class="l">التاريخ : <b>${fmtDateAr(inv.invoice_date)}</b></td>
+    <td class="l">التاريخ : <b>${fmtDateY(inv.invoice_date)}</b></td>
   </tr><tr>
     <td class="r">العنوان : ${esc(cust.address || '')}</td>
     <td class="c">المندوب : ${esc(inv.salesman || '')}</td>
@@ -150,7 +155,7 @@ function invoiceHTML(inv, lines, cust, o) {
   <table class="pk-meta"><tr>
     <td class="r">اسم العميل : <b>${esc(cust.name || '')}</b></td>
     <td class="c">كود العميل : <b>${esc(cust.code || cust.legacy_code || '—')}</b></td>
-    <td class="l">التاريخ : <b>${fmtDateAr(inv.invoice_date)}</b></td>
+    <td class="l">التاريخ : <b>${fmtDateY(inv.invoice_date)}</b></td>
   </tr><tr>
     <td class="r"></td>
     <td class="c"></td>
