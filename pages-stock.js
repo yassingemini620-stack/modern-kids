@@ -110,20 +110,38 @@ function moveForm(item) {
       <div class="field"><label>نوع الحركة</label><select class="inp" id="m-kind">
         <option value="in">وارد (شراء)</option><option value="out">منصرف (بيع)</option>
         <option value="return">مرتجع للعميل</option><option value="defect">ديفو</option>
-        <option value="breakage">كسر</option><option value="adjust">تسوية</option></select></div>
+        <option value="breakage">كسر</option><option value="adjust">تسوية</option>
+        <option value="transfer">نقل بين الأقسام</option></select></div>
       <div class="field"><label>الكمية</label><input class="inp" id="m-qty" inputmode="decimal" value="1"></div>
     </div>
     <div class="grid g2">
       <div class="field"><label>التقسيم</label><select class="inp" id="m-grade">
         ${['سري', 'ديفو', 'كسر'].map(g => `<option ${item.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+      <div class="field" id="m-to-wrap" style="display:none"><label>إلى تقسيم</label><select class="inp" id="m-to">
+        ${['سري', 'ديفو', 'كسر'].map(g => `<option>${g}</option>`).join('')}</select></div>
       <div class="field"><label>التاريخ</label><input type="text" class="inp" id="m-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
     </div>
     <div class="field"><label>ملاحظات</label><input class="inp" id="m-note"></div>
     <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ الحركة</button></div>`, {
     onMount(box) {
       box.querySelector('#f-cancel').onclick = closeModal;
+      const kindSel = box.querySelector('#m-kind');
+      const syncTo = () => { box.querySelector('#m-to-wrap').style.display = kindSel.value === 'transfer' ? '' : 'none'; };
+      kindSel.onchange = syncTo; syncTo();
       box.querySelector('#f-save').onclick = async () => {
         const kind = box.querySelector('#m-kind').value;
+        const toSel = box.querySelector('#m-to');
+        if (kind === 'transfer') {
+          const from = box.querySelector('#m-grade').value, to = toSel.value;
+          const q = Math.abs(Number(box.querySelector('#m-qty').value || 0));
+          if (from === to) { bad('اختار تقسيمين مختلفين'); return; }
+          if (!q) { bad('اكتب الكمية'); return; }
+          try {
+            await rpc('api_stock_transfer', { p_item: item.id, p_from: from, p_to: to, p_qty: q, p_note: box.querySelector('#m-note').value || null });
+            closeModal(); ok('تم نقل ' + q + ' من ' + from + ' إلى ' + to); route();
+          } catch (e) { err(e); }
+          return;
+        }
         let qty = Number(box.querySelector('#m-qty').value || 0);
         if (kind === 'adjust') { /* signed */ } else qty = Math.abs(qty);
         if (!qty) { bad('اكتب الكمية'); return; }
