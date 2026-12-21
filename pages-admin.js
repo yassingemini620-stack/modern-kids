@@ -108,6 +108,7 @@ async function customerView(view, id) {
       <input type="date" class="inp" id="st-from" value="${from}" style="width:auto">
       <input type="date" class="inp" id="st-to" value="${to}" style="width:auto">
       <button class="btn sm ghost" id="st-go">عرض</button>
+      <button class="btn sm" id="st-print">طباعة الكشف</button>
     </div>
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>
@@ -137,6 +138,20 @@ async function customerView(view, id) {
   </div></div>`;
   const ed = document.getElementById('edit');
   if (ed) ed.onclick = () => customerForm(c);
+  document.getElementById('st-print').onclick = () => {
+    printDocs([docHTML({
+      title: 'كشف حساب — ' + c.name,
+      subtitle: 'من ' + fmtDate(from) + ' إلى ' + fmtDate(to),
+      meta: ['المحل : ' + esc(c.shop_name || '—'), 'التليفون : ' + esc(c.phone || '—'), 'الرصيد : ' + money(st.closing)],
+      head: ['التاريخ', 'البيان', 'مدين', 'دائن', 'الرصيد'],
+      align: ['', 'd', 'n', 'n', 'n'],
+      rows: [['', '<b>رصيد سابق</b>', '', '', money(st.opening)]].concat((st.rows || []).map(r => [
+        fmtDate(r.date),
+        r.type === 'invoice' ? (r.kind === 'return' ? 'مرتجع ' : 'فاتورة ') + esc(r.ref || '') : 'دفعة ' + esc(r.kind || ''),
+        r.amount > 0 ? money(r.amount) : '', r.amount < 0 ? money(-r.amount) : '', money(r.balance)])),
+      foot: ['', 'الرصيد', '', '', money(st.closing)]
+    })]);
+  };
   document.getElementById('st-go').onclick = () => {
     S.app._stFrom = document.getElementById('st-from').value;
     S.app._stTo = document.getElementById('st-to').value;
@@ -179,6 +194,7 @@ async function reportSales(box, p) {
   const d = await rpc('api_sales_compare', { p_from: p.from, p_to: p.to });
   const chg = d.prev_total > 0 ? ((d.cur_total - d.prev_total) / d.prev_total) * 100 : null;
   box.innerHTML = `
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-sales">طباعة المقارنة</button></div>
   <div class="card">
     <div class="grid g3">
       <div class="stat"><div class="lbl">مبيعات ${fmtDate(d.from)} — ${fmtDate(d.to)}</div><div class="val">${money(d.cur_total)}</div></div>
@@ -195,12 +211,22 @@ async function reportSales(box, p) {
       <td class="n tiny">${r.pct == null ? '—' : pct(r.pct)}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا بيانات</div></td></tr>'}
   </table></div></div>
   <div class="tiny muted">الأرقام تشمل الفواتير المسجلة في النظام وحركة المبيعات التاريخية المستوردة من ملفك القديم.</div>`;
+  const pbs = document.getElementById('pr-sales');
+  if (pbs) pbs.onclick = () => printDocs([docHTML({
+    title: 'مقارنة المبيعات',
+    subtitle: 'الفترة ' + fmtDate(d.from) + ' — ' + fmtDate(d.to) + ' مقابل ' + fmtDate(d.prev_from) + ' — ' + fmtDate(d.prev_to),
+    head: ['العميل', 'المحل', 'الفترة الحالية', 'الفترة السابقة', 'الفرق', '%'],
+    align: ['d', 'd', 'n', 'n', 'n', 'n'],
+    rows: (d.rows || []).map(r => [esc(r.name), esc(r.shop_name || ''), money(r.cur), money(r.prev), money(r.diff), r.pct == null ? '—' : pct(r.pct)]),
+    foot: ['الإجمالي', '', money(d.cur_total), money(d.prev_total), money(d.cur_total - d.prev_total), chg == null ? '—' : pct(chg)]
+  })]);
 }
 
 async function reportBalances(box) {
   const rows = await sel('v_customer_balances', 'select=*&order=balance.desc&limit=500');
   const tot = (rows || []).reduce((a, r) => a + Number(r.balance || 0), 0);
   box.innerHTML = `
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-bal">طباعة الأرصدة</button></div>
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>العميل</th><th>المبيعات</th><th>المرتجع</th><th>المحصّل</th><th>معلّق</th><th>المتبقي</th></tr>
     ${(rows || []).filter(r => Number(r.balance) !== 0 || Number(r.sales_total) !== 0).map(r => `<tr>
@@ -210,12 +236,23 @@ async function reportBalances(box) {
       <td class="n"><b>${money(r.balance)}</b></td></tr>`).join('')}
     <tr class="tot"><td>الإجمالي</td><td></td><td></td><td></td><td></td><td class="n">${money(tot)}</td></tr>
   </table></div></div>`;
+  const pb = document.getElementById('pr-bal');
+  if (pb) pb.onclick = () => printDocs([docHTML({
+    title: 'أرصدة العملاء', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
+    head: ['العميل', 'المحل', 'المبيعات', 'المرتجع', 'المحصّل', 'معلق', 'المتبقي'],
+    align: ['d', 'd', 'n', 'n', 'n', 'n', 'n'],
+    rows: (rows || []).filter(r => Number(r.balance) !== 0 || Number(r.sales_total) !== 0).map(r => [
+      esc(r.name), esc(r.shop_name || ''), money(r.sales_total), money(r.returns_total),
+      money(r.collected_total), money(r.pending_total), money(r.balance)]),
+    foot: ['الإجمالي', '', '', '', '', '', money(tot)]
+  })]);
 }
 
 async function reportStock(box) {
   const rows = await sel('v_item_stock', 'select=*&order=stock_qty.desc&limit=1000');
   const val = (rows || []).reduce((a, r) => a + Number(r.stock_qty || 0) * Number(r.cost_price || 0), 0);
   box.innerHTML = `
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-stock">طباعة المخزون</button></div>
   <div class="card"><div class="grid g3">
     <div class="stat"><div class="lbl">عدد الأصناف</div><div class="val">${intf((rows || []).length)}</div></div>
     <div class="stat o"><div class="lbl">إجمالي القطع</div><div class="val">${intf((rows || []).reduce((a, r) => a + Number(r.stock_qty || 0), 0))}</div></div>
@@ -228,6 +265,15 @@ async function reportStock(box) {
       <td class="n">${nf(r.qty_good, 0)}</td><td class="n">${nf(r.qty_defect, 0)}</td><td class="n">${nf(r.qty_broken, 0)}</td>
       <td class="n"><b>${nf(r.stock_qty, 0)}</b></td><td class="n tiny">${nf(r.min_qty, 0)}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">لا أصناف بعد</div></td></tr>'}
   </table></div></div>`;
+  const ps = document.getElementById('pr-stock');
+  if (ps) ps.onclick = () => printDocs([docHTML({
+    title: 'تقرير المخزون', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
+    head: ['الكود', 'الصنف', 'اللون', 'سري', 'ديفو', 'كسر', 'الإجمالي'],
+    align: ['', 'd', '', 'n', 'n', 'n', 'n'],
+    rows: (rows || []).map(r => [esc(r.code), esc(r.name), esc(r.colour || ''),
+      nf(r.qty_good, 0), nf(r.qty_defect, 0), nf(r.qty_broken, 0), nf(r.stock_qty, 0)]),
+    foot: ['', 'الإجمالي', '', '', '', '', intf((rows || []).reduce((a, r) => a + Number(r.stock_qty || 0), 0))]
+  })]);
 }
 
 async function reportProfit(box, p) {
