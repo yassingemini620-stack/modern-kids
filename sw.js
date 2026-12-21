@@ -1,5 +1,5 @@
-const CACHE = 'mk-v19';
-const SHELL = ['./', './index.html', './styles.css?v=19', './core.js?v=19', './print.js?v=19', './pages-sales.js?v=19', './pages-stock.js?v=19', './pages-admin.js?v=19', './pages-customer.js?v=19', './pages-prep.js?v=19', './vendor/qrcode.min.js', './vendor/jsqr.js', './app.js?v=19', './assets/logo.png', './manifest.webmanifest'];
+const CACHE = 'mk-v20';
+const SHELL = ['./', './index.html', './styles.css?v=20', './core.js?v=20', './print.js?v=20', './pages-sales.js?v=20', './pages-stock.js?v=20', './pages-admin.js?v=20', './pages-customer.js?v=20', './pages-prep.js?v=20', './vendor/qrcode.min.js', './vendor/jsqr.js', './app.js?v=20', './assets/logo.png', './manifest.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()).catch(() => {}));
 });
