@@ -1,0 +1,459 @@
+/* ===== pages: customers, reports, staff, settings ===== */
+
+/* ---------------- customers ---------------- */
+PAGES.customers = (view, id) => (id ? customerView(view, id) : customersPage(view));
+
+async function customersPage(view) {
+  const q = S.app._q_cust || '';
+  const rows = await customersList(q);
+  const debt = (rows || []).reduce((a, r) => a + Math.max(0, Number(r.balance || 0)), 0);
+  view.innerHTML = `
+  <div class="page-title">العملاء
+    <div class="sp">${can('customers.create') ? '<button class="btn" id="add">+ عميل</button>' : ''}</div>
+  </div>
+  <div class="search"><input class="inp" id="q" placeholder="ابحث بالاسم أو المحل أو التليفون" value="${esc(q)}"></div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    <tr><th>العميل</th><th>التليفون</th><th>المبيعات</th><th>المحصّل</th><th>الرصيد</th></tr>
+    ${(rows || []).map(r => `<tr>
+      <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
+        <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div></td>
+      <td class="tiny num-ltr">${esc(r.phone || '—')}</td>
+      <td class="n">${money(r.sales_total)}</td>
+      <td class="n">${money(r.collected_total)}</td>
+      <td class="n"><b style="color:${Number(r.balance) > 0 ? 'var(--bad)' : 'inherit'}">${money(r.balance)}</b></td>
+    </tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا عملاء</div></td></tr>'}
+  </table></div></div>
+  <div class="tiny muted">${intf((rows || []).length)} عميل — إجمالي المديونية: <b>${money(debt)}</b></div>`;
+  const inp = document.getElementById('q');
+  let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.app._q_cust = inp.value.trim(); route(); }, 350); };
+  const add = document.getElementById('add');
+  if (add) add.onclick = () => customerForm(null);
+}
+
+function customerForm(c) {
+  const cu = c || {};
+  openModal(`
+    <h3>${c ? 'تعديل عميل' : 'عميل جديد'}</h3>
+    <div class="grid g2">
+      <div class="field"><label>الاسم *</label><input class="inp" id="c-name" value="${esc(cu.name || '')}"></div>
+      <div class="field"><label>اسم المحل</label><input class="inp" id="c-shop" value="${esc(cu.shop_name || '')}"></div>
+    </div>
+    <div class="grid g2">
+      <div class="field"><label>التليفون</label><input class="inp" id="c-phone" inputmode="tel" value="${esc(cu.phone || '')}"></div>
+      <div class="field"><label>تليفون آخر</label><input class="inp" id="c-phone2" inputmode="tel" value="${esc(cu.phone2 || '')}"></div>
+    </div>
+    <div class="field"><label>العنوان</label><input class="inp" id="c-addr" value="${esc(cu.address || '')}"></div>
+    <div class="grid g2">
+      <div class="field"><label>كود العميل</label><input class="inp" id="c-code" value="${esc(cu.code || '')}" placeholder="1-1471"></div>
+      <div class="field"><label>الرصيد الافتتاحي ${can('customers.opening') ? '' : '(بدون صلاحية)'}</label>
+        <input class="inp" id="c-open" inputmode="decimal" value="${cu.opening_balance || 0}" ${can('customers.opening') ? '' : 'disabled'}></div>
+    </div>
+    <div class="field"><label>ملاحظات</label><input class="inp" id="c-notes" value="${esc(cu.notes || '')}"></div>
+    <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ</button></div>`, {
+    onMount(box) {
+      box.querySelector('#f-cancel').onclick = closeModal;
+      box.querySelector('#f-save').onclick = async () => {
+        const name = box.querySelector('#c-name').value.trim();
+        if (!name) { bad('الاسم مطلوب'); return; }
+        try {
+          const r = await rpc('api_save_customer', {
+            p: {
+              id: cu.id || '', name, shop_name: box.querySelector('#c-shop').value.trim(),
+              phone: box.querySelector('#c-phone').value.trim(), phone2: box.querySelector('#c-phone2').value.trim(),
+              address: box.querySelector('#c-addr').value.trim(), code: box.querySelector('#c-code').value.trim(),
+              opening_balance: Number(box.querySelector('#c-open').value || 0),
+              notes: box.querySelector('#c-notes').value.trim()
+            }
+          });
+          closeModal(); ok('تم الحفظ');
+          if (cu.id) route(); else location.hash = '#/customers/' + r.id;
+        } catch (e) { err(e); }
+      };
+    }
+  });
+}
+
+async function customerView(view, id) {
+  const c = (await sel('v_customer_balances', 'select=*&id=eq.' + enc(id)))[0];
+  if (!c) { view.innerHTML = '<div class="empty">العميل غير موجود</div>'; return; }
+  const from = S.app._stFrom || addDays(todayISO(), -90);
+  const to = S.app._stTo || todayISO();
+  let st = { rows: [], opening: 0, closing: 0 };
+  if (can('customers.statement')) {
+    try { st = await rpc('api_customer_statement', { p_customer: id, p_from: from, p_to: to }); } catch (e) { }
+  }
+  const orders = await sel('v_orders_list', 'select=*&customer_id=eq.' + enc(id) + '&order=order_no.desc&limit=20');
+  view.innerHTML = `
+  <div class="page-title">${esc(c.name)}
+    <div class="sp"><a class="btn ghost" href="#/customers">رجوع</a>
+      ${can('customers.edit') ? '<button class="btn ghost" id="edit">تعديل</button>' : ''}</div>
+  </div>
+  <div class="card">
+    <div class="grid g2">
+      <div><div class="tiny muted">المحل / العنوان</div><b>${esc(c.shop_name || '—')}</b>
+        <div class="small">${esc(c.address || '')}</div>
+        <div class="small num-ltr">${esc(c.phone || '')} ${c.phone2 ? ' / ' + esc(c.phone2) : ''}</div></div>
+      <div><div class="tiny muted">كود العميل</div><b>${esc(c.code || c.legacy_code || '—')}</b></div>
+    </div>
+    <div class="grid g4" style="margin-top:12px">
+      <div class="stat"><div class="lbl">المبيعات</div><div class="val" style="font-size:16px">${money(c.sales_total)}</div></div>
+      <div class="stat o"><div class="lbl">المرتجع</div><div class="val" style="font-size:16px">${money(c.returns_total)}</div></div>
+      <div class="stat g"><div class="lbl">المحصّل</div><div class="val" style="font-size:16px">${money(c.collected_total)}</div></div>
+      <div class="stat r"><div class="lbl">المتبقي</div><div class="val" style="font-size:16px">${money(c.balance)}</div></div>
+    </div>
+    ${Number(c.pending_total) > 0 ? `<div class="tiny muted" style="margin-top:8px">شيكات معلّقة: <b>${money(c.pending_total)}</b></div>` : ''}
+  </div>
+  <div class="card"><h3>كشف الحساب</h3>
+    <div class="row" style="margin-bottom:10px">
+      <input type="date" class="inp" id="st-from" value="${from}" style="width:auto">
+      <input type="date" class="inp" id="st-to" value="${to}" style="width:auto">
+      <button class="btn sm ghost" id="st-go">عرض</button>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>
+      <tr><td></td><td><b>رصيد سابق</b></td><td></td><td></td><td class="n"><b>${money(st.opening)}</b></td></tr>
+      ${(st.rows || []).map(r => `<tr>
+        <td class="tiny">${fmtDate(r.date)}</td>
+        <td>${r.type === 'invoice' ? (r.kind === 'return' ? 'مرتجع ' : 'فاتورة ') + esc(r.ref || '') : 'دفعة ' + esc(r.kind || '')}
+          ${r.note ? '<div class="tiny muted">' + esc(r.note) + '</div>' : ''}</td>
+        <td class="n">${r.amount > 0 ? money(r.amount) : ''}</td>
+        <td class="n">${r.amount < 0 ? money(-r.amount) : ''}</td>
+        <td class="n">${money(r.balance)}</td></tr>`).join('')}
+      <tr class="tot"><td colspan="4">الرصيد</td><td class="n">${money(st.closing)}</td></tr>
+    </table></div>
+  </div>
+  <div class="card"><h3>طلبات العميل</h3>
+    ${(orders || []).length ? `<div class="tbl-wrap"><table class="tbl">
+      <tr><th>رقم</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th><th>التاريخ</th></tr>
+      ${orders.map(o => `<tr><td><a href="#/orders/${o.id}">${esc(o.order_no || '')}</a></td>
+        <td class="n">${money(o.total)}</td><td class="n">${money(o.remaining)}</td>
+        <td class="tiny">${esc(o.status || '')}</td><td class="tiny">${fmtDate(o.order_date)}</td></tr>`).join('')}
+    </table></div>` : '<div class="empty">لا طلبات</div>'}
+  </div>
+  <div class="card"><div class="row">
+    ${can('invoices.create') ? `<a class="btn sm" href="#/invoices/new">فاتورة</a>` : ''}
+    ${can('payments.create') ? `<a class="btn sm ghost" href="#/payments/new?cust=${c.id}">تحصيل</a>` : ''}
+    ${can('customers.delete') ? '<button class="btn r sm" id="del">حذف / أرشفة</button>' : ''}
+  </div></div>`;
+  const ed = document.getElementById('edit');
+  if (ed) ed.onclick = () => customerForm(c);
+  document.getElementById('st-go').onclick = () => {
+    S.app._stFrom = document.getElementById('st-from').value;
+    S.app._stTo = document.getElementById('st-to').value;
+    route();
+  };
+  const dl = document.getElementById('del');
+  if (dl) dl.onclick = () => confirmBox('حذف العميل', 'لو عنده فواتير أو دفعات سيتم أرشفته بدل حذفه.', async () => {
+    try { const r = await rpc('api_delete_customer', { p_id: id }); ok(r.archived ? 'تم الأرشفة' : 'تم الحذف'); location.hash = '#/customers'; } catch (e) { err(e); }
+  }, 'تأكيد');
+}
+
+/* ---------------- reports ---------------- */
+PAGES.reports = async function (view) {
+  const tab = S.route.id || 'sales';
+  const p = S.app._repPeriod || periodPresets().thisMonth;
+  S.app._repPeriod = p;
+  const tabs = [['sales', 'المبيعات والمقارنة', 'reports.sales'], ['balances', 'أرصدة العملاء', 'reports.customers'],
+    ['stock', 'المخزون', 'reports.inventory'], ['profit', 'الأرباح', 'reports.profit']].filter(t => can(t[2]));
+  if (!tabs.length) { view.innerHTML = '<div class="empty">لا تملك صلاحية</div>'; return; }
+  const cur = tabs.find(t => t[0] === tab) ? tab : tabs[0][0];
+  view.innerHTML = `
+  <div class="page-title">التقارير</div>
+  <div class="row" style="margin-bottom:10px">${tabs.map(t => `<a class="btn sm ${t[0] === cur ? '' : 'ghost'}" href="#/reports/${t[0]}">${t[1]}</a>`).join('')}</div>
+  <div class="row" style="margin-bottom:10px">
+    ${Object.entries(periodPresets()).map(([k, v]) => `<button class="btn sm ${v.from === p.from && v.to === p.to ? 'line' : 'ghost'}" data-p="${k}">${v.label}</button>`).join('')}
+  </div>
+  <div id="rep"></div>`;
+  view.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    const pr = periodPresets()[b.dataset.p];
+    S.app._repPeriod = { from: pr.from, to: pr.to }; route();
+  });
+  const box = document.getElementById('rep');
+  if (cur === 'sales') await reportSales(box, p);
+  if (cur === 'balances') await reportBalances(box);
+  if (cur === 'stock') await reportStock(box);
+  if (cur === 'profit') await reportProfit(box, p);
+};
+
+async function reportSales(box, p) {
+  const d = await rpc('api_sales_compare', { p_from: p.from, p_to: p.to });
+  const chg = d.prev_total > 0 ? ((d.cur_total - d.prev_total) / d.prev_total) * 100 : null;
+  box.innerHTML = `
+  <div class="card">
+    <div class="grid g3">
+      <div class="stat"><div class="lbl">مبيعات ${fmtDate(d.from)} — ${fmtDate(d.to)}</div><div class="val">${money(d.cur_total)}</div></div>
+      <div class="stat m"><div class="lbl">الفترة السابقة</div><div class="val">${money(d.prev_total)}</div></div>
+      <div class="stat ${chg >= 0 ? 'g' : 'r'}"><div class="lbl">التغير</div><div class="val">${chg == null ? '—' : pct(chg)}</div></div>
+    </div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    <tr><th>العميل</th><th>الفترة الحالية</th><th>السابقة</th><th>الفرق</th><th>%</th></tr>
+    ${(d.rows || []).map(r => `<tr>
+      <td>${esc(r.name)}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
+      <td class="n">${money(r.cur)}</td><td class="n">${money(r.prev)}</td>
+      <td class="n" style="color:${r.diff >= 0 ? 'var(--ok)' : 'var(--bad)'}">${money(r.diff)}</td>
+      <td class="n tiny">${r.pct == null ? '—' : pct(r.pct)}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا بيانات</div></td></tr>'}
+  </table></div></div>
+  <div class="tiny muted">الأرقام تشمل الفواتير المسجلة في النظام وحركة المبيعات التاريخية المستوردة من ملفك القديم.</div>`;
+}
+
+async function reportBalances(box) {
+  const rows = await sel('v_customer_balances', 'select=*&order=balance.desc&limit=500');
+  const tot = (rows || []).reduce((a, r) => a + Number(r.balance || 0), 0);
+  box.innerHTML = `
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    <tr><th>العميل</th><th>المبيعات</th><th>المرتجع</th><th>المحصّل</th><th>معلّق</th><th>المتبقي</th></tr>
+    ${(rows || []).filter(r => Number(r.balance) !== 0 || Number(r.sales_total) !== 0).map(r => `<tr>
+      <td><a href="#/customers/${r.id}">${esc(r.name)}</a><div class="tiny muted">${esc(r.shop_name || '')}</div></td>
+      <td class="n">${money(r.sales_total)}</td><td class="n">${money(r.returns_total)}</td>
+      <td class="n">${money(r.collected_total)}</td><td class="n">${money(r.pending_total)}</td>
+      <td class="n"><b>${money(r.balance)}</b></td></tr>`).join('')}
+    <tr class="tot"><td>الإجمالي</td><td></td><td></td><td></td><td></td><td class="n">${money(tot)}</td></tr>
+  </table></div></div>`;
+}
+
+async function reportStock(box) {
+  const rows = await sel('v_item_stock', 'select=*&order=stock_qty.desc&limit=1000');
+  const val = (rows || []).reduce((a, r) => a + Number(r.stock_qty || 0) * Number(r.cost_price || 0), 0);
+  box.innerHTML = `
+  <div class="card"><div class="grid g3">
+    <div class="stat"><div class="lbl">عدد الأصناف</div><div class="val">${intf((rows || []).length)}</div></div>
+    <div class="stat o"><div class="lbl">إجمالي القطع</div><div class="val">${intf((rows || []).reduce((a, r) => a + Number(r.stock_qty || 0), 0))}</div></div>
+    <div class="stat g"><div class="lbl">قيمة المخزون بالتكلفة</div><div class="val">${money(val)}</div></div>
+  </div></div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    <tr><th>الكود</th><th>الصنف</th><th>سري</th><th>ديفو</th><th>كسر</th><th>الإجمالي</th><th>الحد</th></tr>
+    ${(rows || []).map(r => `<tr>
+      <td class="tiny mono">${esc(r.code)}</td><td>${esc(r.name)}${r.colour ? '<div class="tiny muted">' + esc(r.colour) + '</div>' : ''}</td>
+      <td class="n">${nf(r.qty_good, 0)}</td><td class="n">${nf(r.qty_defect, 0)}</td><td class="n">${nf(r.qty_broken, 0)}</td>
+      <td class="n"><b>${nf(r.stock_qty, 0)}</b></td><td class="n tiny">${nf(r.min_qty, 0)}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">لا أصناف بعد</div></td></tr>'}
+  </table></div></div>`;
+}
+
+async function reportProfit(box, p) {
+  const d = await rpc('api_profit', { p_from: p.from, p_to: p.to });
+  box.innerHTML = `<div class="card"><div class="grid g4">
+    <div class="stat"><div class="lbl">المبيعات</div><div class="val">${money(d.revenue)}</div></div>
+    <div class="stat o"><div class="lbl">التكلفة</div><div class="val">${money(d.cost)}</div></div>
+    <div class="stat g"><div class="lbl">الربح</div><div class="val">${money(d.profit)}</div></div>
+    <div class="stat m"><div class="lbl">هامش الربح</div><div class="val">${pct(d.margin)}</div></div>
+  </div>
+  <div class="tiny muted" style="margin-top:10px">التكلفة محسوبة من سعر تكلفة الصنف المسجَّل. الأصناف اللي بدون تكلفة تظهر بتكلفة صفر.</div></div>`;
+}
+
+/* ---------------- staff ---------------- */
+PAGES.staff = (view, id) => (id ? staffPerms(view, id) : staffList(view));
+
+async function staffList(view) {
+  const rows = await sel('staff', 'select=id,name,phone,job_title,is_admin,active,last_login_at&order=name.asc');
+  const perms = await sel('staff_permissions', 'select=staff_id,perm&limit=5000');
+  const counts = {};
+  (perms || []).forEach(p => counts[p.staff_id] = (counts[p.staff_id] || 0) + 1);
+  const cat = await sel('perm_catalog', 'select=*');
+  view.innerHTML = `
+  <div class="page-title">الموظفون
+    <div class="sp">${can('staff.manage') ? '<button class="btn" id="add">+ موظف</button>' : ''}</div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    <tr><th>الاسم</th><th>الوظيفة</th><th>الصلاحيات</th><th>آخر دخول</th><th></th></tr>
+    ${(rows || []).map(s => `<tr>
+      <td><b>${esc(s.name)}</b>${s.active ? '' : ' <span class="pill m">موقوف</span>'}
+        <div class="tiny muted num-ltr">${esc(s.phone || '')}</div></td>
+      <td class="tiny">${esc(s.job_title || (s.is_admin ? 'مدير' : 'موظف'))}</td>
+      <td class="tiny">${s.is_admin ? '<span class="pill b">كل الصلاحيات</span>' : intf(counts[s.id] || 0) + ' من ' + (cat || []).length}</td>
+      <td class="tiny">${s.last_login_at ? fmtDate(s.last_login_at) : '—'}</td>
+      <td class="row" style="gap:4px">
+        ${can('staff.manage') ? `<a class="btn sm ghost" href="#/staff/${s.id}">الصلاحيات</a>` : ''}
+      </td></tr>`).join('')}
+  </table></div></div>
+  <div class="tiny muted">كل موظف بيدخل باسمه وكلمة سر من ٤ أرقام، وأنت بتحدد له كل صلاحية لوحدها.</div>`;
+  const add = document.getElementById('add');
+  if (add) add.onclick = () => staffForm(null);
+}
+
+function staffForm(s) {
+  const st = s || {};
+  openModal(`
+    <h3>${s ? 'تعديل موظف' : 'موظف جديد'}</h3>
+    <div class="field"><label>الاسم *</label><input class="inp" id="s-name" value="${esc(st.name || '')}"></div>
+    <div class="grid g2">
+      <div class="field"><label>الوظيفة</label><input class="inp" id="s-job" value="${esc(st.job_title || '')}" placeholder="كاشير / مخزن"></div>
+      <div class="field"><label>التليفون</label><input class="inp" id="s-phone" value="${esc(st.phone || '')}"></div>
+    </div>
+    <div class="field"><label>كلمة السر ${s ? '(اتركها فاضية لو مش هتغيرها)' : '*'} — ٤ أرقام</label>
+      <input class="inp pin-inp" id="s-pin" inputmode="numeric" maxlength="4" placeholder="••••"></div>
+    <div class="row" style="gap:14px;margin:10px 0">
+      <label class="chk"><input type="checkbox" id="s-admin" ${st.is_admin ? 'checked' : ''}> مدير (كل الصلاحيات)</label>
+      <label class="chk"><input type="checkbox" id="s-active" ${st.active === false ? '' : 'checked'}> نشط</label>
+    </div>
+    <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ</button></div>`, {
+    onMount(box) {
+      box.querySelector('#f-cancel').onclick = closeModal;
+      box.querySelector('#f-save').onclick = async () => {
+        const name = box.querySelector('#s-name').value.trim();
+        const pin = box.querySelector('#s-pin').value.trim();
+        if (!name) { bad('الاسم مطلوب'); return; }
+        if (!s && !/^\d{4}$/.test(pin)) { bad('كلمة السر ٤ أرقام'); return; }
+        if (pin && !/^\d{4}$/.test(pin)) { bad('كلمة السر ٤ أرقام'); return; }
+        try {
+          const r = await rpc('api_save_staff', {
+            p: {
+              id: st.id || '', name, pin, job_title: box.querySelector('#s-job').value.trim(),
+              phone: box.querySelector('#s-phone').value.trim(),
+              is_admin: box.querySelector('#s-admin').checked,
+              active: box.querySelector('#s-active').checked
+            }
+          });
+          closeModal(); ok('تم الحفظ');
+          if (st.id) route(); else location.hash = '#/staff/' + r.id;
+        } catch (e) { err(e); }
+      };
+    }
+  });
+}
+
+async function staffPerms(view, id) {
+  const s = (await sel('staff', 'select=id,name,job_title,is_admin,active&id=eq.' + enc(id)))[0];
+  if (!s) { view.innerHTML = '<div class="empty">غير موجود</div>'; return; }
+  const cat = await sel('perm_catalog', 'select=*&order=sort.asc');
+  const mine = await sel('staff_permissions', 'select=perm&staff_id=eq.' + enc(id));
+  const have = new Set((mine || []).map(m => m.perm));
+  const mods = {};
+  cat.forEach(c => { (mods[c.module_ar] = mods[c.module_ar] || []).push(c); });
+  view.innerHTML = `
+  <div class="page-title">صلاحيات ${esc(s.name)}
+    <div class="sp"><a class="btn ghost" href="#/staff">رجوع</a>
+      <button class="btn ghost" id="edit">بيانات الموظف</button>
+      ${can('staff.manage') ? '<button class="btn" id="save">حفظ الصلاحيات</button>' : ''}</div>
+  </div>
+  ${s.is_admin ? '<div class="card"><b>هذا الموظف مدير</b><div class="small muted">المدير عنده كل الصلاحيات تلقائيًا. لو عايز تحدد له صلاحيات معينة، شيل علامة المدير من بياناته.</div></div>' : ''}
+  <div class="row" style="margin-bottom:10px">
+    <button class="btn sm ghost" id="all">تحديد الكل</button>
+    <button class="btn sm ghost" id="none">إلغاء الكل</button>
+  </div>
+  ${Object.entries(mods).map(([m, list]) => `
+    <div class="perm-mod">
+      <div>${m}<button class="btn sm ghost" data-mod="${esc(m)}" style="margin-inline-start:auto">الكل</button></div>
+      <div class="perm-list">
+        ${list.map(c => `<label><input type="checkbox" data-perm="${esc(c.key)}" ${have.has(c.key) ? 'checked' : ''} ${s.is_admin ? 'checked disabled' : ''}> ${esc(c.label_ar)}</label>`).join('')}
+      </div>
+    </div>`).join('')}`;
+  const boxes = () => Array.from(view.querySelectorAll('input[data-perm]'));
+  document.getElementById('all').onclick = () => boxes().forEach(b => b.checked = true);
+  document.getElementById('none').onclick = () => boxes().forEach(b => b.checked = false);
+  view.querySelectorAll('[data-mod]').forEach(b => b.onclick = () => {
+    const mod = b.dataset.mod;
+    const list = mods[mod];
+    const inputs = boxes().filter(i => list.some(c => c.key === i.dataset.perm));
+    const on = inputs.every(i => i.checked);
+    inputs.forEach(i => i.checked = !on);
+  });
+  document.getElementById('edit').onclick = () => staffForm(s);
+  const save = document.getElementById('save');
+  if (save) save.onclick = async () => {
+    try {
+      const keys = boxes().filter(b => b.checked).map(b => b.dataset.perm);
+      await rpc('api_set_perms', { p_staff: id, p_perms: keys });
+      ok('تم حفظ الصلاحيات');
+    } catch (e) { err(e); }
+  };
+}
+
+/* ---------------- settings ---------------- */
+PAGES.settings = async function (view) {
+  const app = setting('app', {});
+  const backups = can('backup.export') ? await rpc('api_backup_list') : [];
+  view.innerHTML = `
+  <div class="page-title">الإعدادات</div>
+  <div class="card"><h3>بيانات الشركة</h3>
+    <div class="grid g2">
+      <div class="field"><label>اسم الشركة</label><input class="inp" id="st-name" value="${esc(app.company_name || 'Modern Kids')}" ${can('settings.manage') ? '' : 'disabled'}></div>
+      <div class="field"><label>التليفون</label><input class="inp" id="st-phone" value="${esc(app.phone || '')}" ${can('settings.manage') ? '' : 'disabled'}></div>
+    </div>
+    <div class="field"><label>العنوان</label><input class="inp" id="st-addr" value="${esc(app.address || '')}" ${can('settings.manage') ? '' : 'disabled'}></div>
+    <div class="grid g2">
+      <div class="field"><label>تنبيه قبل الاستحقاق (أيام)</label><input class="inp" id="st-alert" inputmode="numeric" value="${app.due_alert_days || 3}" ${can('settings.manage') ? '' : 'disabled'}></div>
+      <div class="field"><label>رقم الفاتورة التالي</label><input class="inp" id="st-next" value="${(setting('invoice', {}).next || '')}" ${can('settings.manage') ? '' : 'disabled'}></div>
+    </div>
+    ${can('settings.manage') ? '<button class="btn" id="st-save">حفظ</button>' : ''}
+  </div>
+
+  <div class="card"><h3>كلمة السر</h3>
+    <div class="grid g2">
+      <div class="field"><label>كلمة السر الحالية</label><input class="inp pin-inp" id="pin-old" inputmode="numeric" maxlength="4"></div>
+      <div class="field"><label>كلمة السر الجديدة</label><input class="inp pin-inp" id="pin-new" inputmode="numeric" maxlength="4"></div>
+    </div>
+    <button class="btn ghost" id="pin-save">تغيير كلمة السر</button>
+  </div>
+
+  <div class="card"><h3>النسخ الاحتياطي</h3>
+    <p class="small muted">النسخة تُحفظ لحظيًا عند كل تعديل في سجل التغييرات، والنسخة الكاملة تُعمل تلقائيًا أول ما تفتح البرنامج كل يوم.
+      تقدر تنزّل نسخة كاملة على الموبايل أو الهارد الخارجي في أي وقت.</p>
+    <div class="row">
+      ${can('backup.export') ? '<button class="btn" id="bk-now">نسخة احتياطية الآن</button>' : ''}
+      ${can('backup.export') ? '<button class="btn ghost" id="bk-dl">تنزيل آخر نسخة (ملف)</button>' : ''}
+    </div>
+    ${(backups || []).length ? `<div class="tbl-wrap" style="margin-top:12px"><table class="tbl">
+      <tr><th>التاريخ</th><th>النوع</th><th>العملاء</th><th>الفواتير</th><th></th></tr>
+      ${backups.slice(0, 8).map(b => `<tr><td class="tiny">${fmtDate(b.created_at)}</td><td class="tiny">${b.kind === 'auto' ? 'تلقائية' : 'يدوية'}</td>
+        <td class="n">${intf((b.row_counts || {}).customers || 0)}</td><td class="n">${intf((b.row_counts || {}).invoices || 0)}</td>
+        <td><button class="btn sm ghost" data-dl="${b.id}">تنزيل</button></td></tr>`).join('')}
+    </table></div>` : '<div class="tiny muted" style="margin-top:8px">لا نسخ محفوظة بعد</div>'}
+  </div>
+
+  <div class="card"><h3>عن البرنامج</h3>
+    <div class="small muted">Modern Kids — نظام إدارة المبيعات والمخزن والتحصيلات.</div>
+    <div class="tiny muted" style="margin-top:6px">النسخة 1.0</div>
+  </div>`;
+
+  const sv = document.getElementById('st-save');
+  if (sv) sv.onclick = async () => {
+    try {
+      await rpc('api_save_settings', {
+        p_key: 'app', p_value: Object.assign({}, app, {
+          company_name: document.getElementById('st-name').value,
+          phone: document.getElementById('st-phone').value,
+          address: document.getElementById('st-addr').value,
+          due_alert_days: Number(document.getElementById('st-alert').value || 3)
+        })
+      });
+      const nx = Number(document.getElementById('st-next').value);
+      if (nx > 0) await rpc('api_save_settings', { p_key: 'invoice', p_value: { next: nx } });
+      await loadAppSettings(); ok('تم الحفظ'); route();
+    } catch (e) { err(e); }
+  };
+  document.getElementById('pin-save').onclick = async () => {
+    try {
+      const r = await rpc('api_change_pin', {
+        p_old: document.getElementById('pin-old').value.trim(),
+        p_new: document.getElementById('pin-new').value.trim()
+      });
+      if (!r.ok) throw new Error(r.error === 'bad_pin' ? 'كلمة السر الحالية غلط' : 'كلمة السر الجديدة لازم ٤ أرقام');
+      ok('تم تغيير كلمة السر');
+    } catch (e) { err(e); }
+  };
+  const dl = json => {
+    const blob = new Blob([JSON.stringify(json, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'modern-kids-backup-' + todayISO() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  const bn = document.getElementById('bk-now');
+  if (bn) bn.onclick = async () => {
+    try { const b = await rpc('api_backup', { p_kind: 'manual' }); dl(b); ok('تم إنشاء النسخة'); route(); } catch (e) { err(e); }
+  };
+  const bd = document.getElementById('bk-dl');
+  if (bd) bd.onclick = async () => {
+    try {
+      const rows = await sel('backups', 'select=payload&order=created_at.desc&limit=1');
+      if (!rows.length) { bad('لا نسخة محفوظة'); return; }
+      dl(rows[0].payload);
+    } catch (e) { err(e); }
+  };
+  view.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
+    const rows = await sel('backups', 'select=payload&id=eq.' + enc(b.dataset.dl));
+    if (rows.length) dl(rows[0].payload);
+  });
+};
