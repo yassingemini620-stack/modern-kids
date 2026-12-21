@@ -8,7 +8,7 @@
 <script>
 /* if this page came out of a cache, pull the current build instead */
 (function () {
-  var CUR = '37';
+  var CUR = '38';
   function go() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
@@ -33,23 +33,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Modern Kids">
-<link rel="stylesheet" href="styles.css?v=37">
+<link rel="stylesheet" href="styles.css?v=38">
 </head>
 <body>
 <div id="root"></div>
 <div id="toast" class="toast"></div>
 <div id="modal" class="modal-back" hidden><div class="modal" id="modal-box"></div></div>
 <div id="print-area" class="print-area"></div>
-<script src="core.js?v=37"></script>
-<script src="print.js?v=37"></script>
-<script src="pages-sales.js?v=37"></script>
-<script src="pages-stock.js?v=37"></script>
-<script src="pages-admin.js?v=37"></script>
+<script src="core.js?v=38"></script>
+<script src="print.js?v=38"></script>
+<script src="pages-sales.js?v=38"></script>
+<script src="pages-stock.js?v=38"></script>
+<script src="pages-admin.js?v=38"></script>
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/jsqr.js"></script>
-<script src="pages-prep.js?v=37"></script>
-<script src="pages-customer.js?v=37"></script>
-<script src="ta.js?v=37"></script>
-<script src="app.js?v=37"></script>
+<script src="pages-prep.js?v=38"></script>
+<script src="pages-customer.js?v=38"></script>
+<script src="ta.js?v=38"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>
