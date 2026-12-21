@@ -151,10 +151,10 @@ function invoiceHTML(inv, lines, cust, o) {
     <div class="pk-words">${wordsAr(total)}</div>
     <div class="pk-bal">
       <div class="r"><span>إجمالي الفاتورة : <span class="num-ltr">${nf(total, 3)}</span></span>
-        <span>${o.lastMove ? 'تاريخ اخر حركة: ' + fmtDate(o.lastMove) : ''}</span></div>
+        <span>${o.lastMove ? 'تاريخ آخر حركة: ' + fmtDate(o.lastMove) : ''}</span></div>
       ${o.withBalance ? `
-      <div class="r"><span>الرصيد السابق : <span class="num-ltr">${nf(o.prevBalance, 3)}</span></span><span></span></div>
-      <div class="r big"><span>الرصيد الحالي : <span class="num-ltr">${nf(Number(o.prevBalance || 0) + total, 3)}</span></span><span></span></div>` : ''}
+      <div class="r"><span>الرصيد السابق : <span class="num-ltr">${money(o.prevBalance)}</span></span><span></span></div>
+      <div class="r big"><span>الرصيد الحالي : <span class="num-ltr">${money(Number(o.prevBalance || 0) + total)}</span></span><span></span></div>` : ''}
     </div>` : `
     <table class="pk-tbl" style="margin-top:0"><tr class="sum">
       <td colspan="2" class="desc"><b>الإجمالي</b></td><td class="n"><b>${nf(qty, 0)}</b></td><td></td><td class="n"><b>${nf(total)}</b></td></tr></table>
