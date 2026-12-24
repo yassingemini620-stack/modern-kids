@@ -13,7 +13,7 @@ async function customersPage(view) {
   </div>
   ${taHTML('ta-cust', 'ta-cust-res', 'ابحث بالاسم أو المحل أو التليفون - النتائج تظهر وأنت بتكتب', q)}
   <div id="cust-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th></tr>
+    <tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th></th></tr>
     ${(rows || []).map(r => `<tr>
       <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
         <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div>
@@ -21,16 +21,22 @@ async function customersPage(view) {
       <td class="tiny num-ltr">${esc(r.phone || '—')}</td>
       <td class="n hide-sm">${money(r.sales_total)}</td>
       <td class="n hide-sm">${money(r.collected_total)}</td>
-    </tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا عملاء</div></td></tr>'}
+      <td>${can('customers.edit') ? `<button class="btn sm ghost" data-edit="${r.id}" title="تعديل">✏️</button>` : ''}</td>
+    </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا عملاء</div></td></tr>'}
   </table></div></div></div>
   <div class="tiny muted">${intf((rows || []).length)} عميل</div>
   <div class="tiny muted" style="margin-top:4px">«مشتريات الفترة» رقم من ملفه القديم (إجمالي مشتريات خلال فترة)، مش مديونية ومش داخل في الرصيد.</div>`;
   bindTA(Object.assign({}, TA.customers));
   const add = document.getElementById('add');
   if (add) add.onclick = () => customerForm(null);
+  view.querySelectorAll('[data-edit]').forEach(b => b.onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    const row = (rows || []).find(x => x.id === b.dataset.edit);
+    if (row) customerForm(row);
+  });
 }
 
-function customerForm(c) {
+function customerForm(c, focusId) {
   const cu = c || {};
   openModal(`
     <h3>${c ? 'تعديل عميل' : 'عميل جديد'}</h3>
@@ -51,6 +57,7 @@ function customerForm(c) {
     <div class="field"><label>ملاحظات</label><input class="inp" id="c-notes" value="${esc(cu.notes || '')}"></div>
     <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ</button></div>`, {
     onMount(box) {
+      if (focusId) { const f = box.querySelector('#' + focusId); if (f) { f.focus(); f.select && f.select(); } }
       box.querySelector('#f-cancel').onclick = closeModal;
       box.querySelector('#f-save').onclick = async () => {
         const name = box.querySelector('#c-name').value.trim();
@@ -299,6 +306,7 @@ function staffForm(s) {
     </div>
     <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ</button></div>`, {
     onMount(box) {
+      if (focusId) { const f = box.querySelector('#' + focusId); if (f) { f.focus(); f.select && f.select(); } }
       box.querySelector('#f-cancel').onclick = closeModal;
       box.querySelector('#f-save').onclick = async () => {
         const name = box.querySelector('#s-name').value.trim();
