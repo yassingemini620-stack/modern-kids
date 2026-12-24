@@ -83,7 +83,7 @@ async function customerView(view, id) {
   view.innerHTML = `
   <div class="page-title">${esc(c.name)}
     <div class="sp"><a class="btn ghost" href="#/customers">رجوع</a>
-      ${can('customers.edit') ? '<button class="btn ghost" id="edit">تعديل</button>' : ''}
+      ${can('customers.edit') ? '<button class="btn" id="edit">تعديل العميل</button>' : ''}
       <button class="btn" id="pr">طباعة الملف</button></div>
   </div>
   <div class="card">
@@ -97,7 +97,8 @@ async function customerView(view, id) {
   </div>
   <div class="card">
     <div class="grid g3">
-      <div><div class="tiny muted">الرصيد الافتتاحي (يدوي)</div><b>${money(c.opening_balance || 0)}</b></div>
+      <div><div class="tiny muted">الرصيد الافتتاحي (يدوي)</div><b>${money(c.opening_balance || 0)}</b>
+        ${can('customers.edit') ? '<button class="btn sm ghost" id="edit-bal" style="margin-top:6px">تعديل الرصيد</button>' : ''}</div>
       <div><div class="tiny muted">مشتريات الفترة (ملف قديم)</div><b>${money(c.period_purchases || 0)}</b>
         <div class="tiny muted">مش مديونية</div></div>
       <div><div class="tiny muted">الطلبات / التحضير</div><b>${intf((ords || []).length)} / ${intf((preps || []).length)}</b></div>
@@ -140,6 +141,8 @@ async function customerView(view, id) {
 
   const ed = document.getElementById('edit');
   if (ed) ed.onclick = () => customerForm(c);
+  const eb = document.getElementById('edit-bal');
+  if (eb) eb.onclick = () => customerForm(c, 'c-open');
   const go = () => {
     S.app[fKey] = dISO(document.getElementById('cf-from').value);
     S.app[tKey] = dISO(document.getElementById('cf-to').value);
