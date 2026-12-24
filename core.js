@@ -423,6 +423,8 @@ function renderShell() {
   }, 'خروج');
 }
 function route() {
+  const m = document.getElementById('modal');
+  if (m && !m.hidden) closeModal();
   const raw = (location.hash || '#/dashboard').replace(/^#\//, '');
   const [pathPart, queryPart] = raw.split('?');
   const [page, id] = pathPart.split('/');
