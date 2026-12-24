@@ -165,26 +165,63 @@ function qrSvg(text) {
   } catch (e) { return ''; }
 }
 PAGES.qr = async function (view) {
-  const rows = await itemsList('');
-  if (!rows.length) { view.innerHTML = '<div class="empty">لا أصناف — أضف الأصناف أولًا</div>'; return; }
+  const q = S.app._q_qr || '';
+  const cat = S.app._cat_qr || '';
+  const all = await itemsList('', '', 2000);
+  const rows = await itemsList(q, cat, 2000);
+  const cats = ['', 'بيبى', 'وسط', 'محير'];
+  const counts = {};
+  (all || []).forEach(i => { counts[i.category] = (counts[i.category] || 0) + 1; });
   view.innerHTML = `
   <div class="page-title">QR للموديلات
-    <div class="sp"><button class="btn" id="go">طباعة الملصقات</button></div>
+    <div class="sp">
+      <button class="btn" id="go">طباعة — ملصق لكل صفحة (${intf((rows || []).length)})</button>
+      <button class="btn ghost" id="go-sheet">طباعة شيت ملصقات</button>
+    </div>
   </div>
-  <div class="card"><p class="small muted">كل ملصق فيه QR بكود الموديل نفسه — يتقرأ بأي قارئ، ويُستخدم في شاشة تحضير الطلب.</p>
-    <div class="labels">${rows.slice(0, 60).map(i => `<div class="label">
+  <div class="card">
+    <div class="row" style="gap:8px;margin-bottom:8px">
+      <input class="inp" id="qr-q" placeholder="ابحث بالكود أو الاسم أو اللون" value="${esc(q)}" style="flex:1;min-width:160px">
+    </div>
+    <div class="row" style="gap:6px;margin-bottom:10px">
+      ${cats.map(c => `<button class="btn sm ${cat === c ? '' : 'ghost'}" data-cat="${esc(c)}">${c ? esc(c) + ' (' + intf(counts[c] || 0) + ')' : 'الكل (' + intf((all || []).length) + ')'}</button>`).join('')}
+    </div>
+    <p class="small muted">كل ملصق فيه QR بكود الموديل نفسه — يتقرأ بأي قارئ، ويُستخدم في شاشة تحضير الطلب. ${intf((rows || []).length)} صنف معروض.</p>
+    <div class="labels" id="qr-grid">${(rows || []).map(i => `<div class="label" data-code="${esc(i.code)}">
       <div class="t">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
       <div class="c">${esc(i.code)}</div>
       <div class="p">${money(i.wholesale_price)}</div></div>`).join('')}</div>
   </div>`;
+  const qi = document.getElementById('qr-q');
+  qi.oninput = () => {
+    clearTimeout(qi._t);
+    qi._t = setTimeout(() => { S.app._q_qr = qi.value.trim(); route(); }, 400);
+  };
+  view.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { S.app._cat_qr = b.dataset.cat; route(); });
+  const printOne = list => printDocs(list.map(i => `<div class="pk pk-page" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:255mm;text-align:center">
+      <div style="width:95mm;height:95mm">${qrSvg(i.code) || ''}</div>
+      <div style="font-size:34pt;font-weight:800;margin-top:8mm;letter-spacing:2px">${esc(i.code)}</div>
+      <div style="font-size:13pt;margin-top:4mm">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
+      <div style="font-size:11pt;margin-top:2mm">${money(i.wholesale_price)}</div>
+    </div>`));
   document.getElementById('go').onclick = () => {
-    printDocs([`<div class="pk pk-page">
-      <div class="pk-title">ملصقات الموديلات</div>
-      <div class="labels" style="grid-template-columns:repeat(4,1fr)">
-      ${rows.slice(0, 48).map(i => `<div class="label">
-        ${qrSvg(i.code) || `<div style="font-size:20pt;font-weight:800">${esc(i.code)}</div>`}
-        <div class="c">${esc(i.code)}</div>
-        <div class="t">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
-      </div>`).join('')}</div></div>`]);
+    if (!(rows || []).length) { bad('مفيش أصناف مطابقة'); return; }
+    printOne(rows);
+  };
+  document.getElementById('go-sheet').onclick = () => {
+    if (!(rows || []).length) { bad('مفيش أصناف مطابقة'); return; }
+    const per = 24, pages = Math.ceil(rows.length / per);
+    const out = [];
+    for (let p = 0; p < pages; p++) {
+      out.push(`<div class="pk pk-page">
+        <div class="pk-title">ملصقات الموديلات</div>
+        <div class="labels" style="grid-template-columns:repeat(4,1fr)">
+        ${rows.slice(p * per, (p + 1) * per).map(i => `<div class="label">
+          <div style="width:100%">${qrSvg(i.code) || ''}</div>
+          <div class="c">${esc(i.code)}</div>
+          <div class="t">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
+        </div>`).join('')}</div></div>`);
+    }
+    printDocs(out);
   };
 };
