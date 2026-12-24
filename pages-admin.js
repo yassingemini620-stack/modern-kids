@@ -86,13 +86,36 @@ PAGES.reports = async function (view) {
   <div class="page-title">التقارير</div>
   <div class="row" style="margin-bottom:10px">${tabs.map(t => `<a class="btn sm ${t[0] === cur ? '' : 'ghost'}" href="#/reports/${t[0]}">${t[1]}</a>`).join('')}</div>
   <div class="row" style="margin-bottom:10px">
-    ${Object.entries(periodPresets()).map(([k, v]) => `<button class="btn sm ${v.from === p.from && v.to === p.to ? 'line' : 'ghost'}" data-p="${k}">${v.label}</button>`).join('')}
+    ${Object.entries(periodPresets()).map(([k, v]) => `<button class="btn sm ${!p.custom && v.from === p.from && v.to === p.to ? 'line' : 'ghost'}" data-p="${k}">${v.label}</button>`).join('')}
+  </div>
+  <div class="card" style="margin-bottom:10px">
+    <div class="grid g2">
+      <div class="field"><label>من تاريخ</label>
+        <input class="inp" id="rng-from" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(p.from)}"></div>
+      <div class="field"><label>إلى تاريخ</label>
+        <input class="inp" id="rng-to" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(p.to)}"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn sm" id="rng-go">عرض الفترة</button>
+      ${p.custom ? '<button class="btn sm ghost" id="rng-reset">رجوع للفترات الجاهزة</button>' : ''}
+    </div>
+    <div class="tiny muted" style="margin-top:6px">الفترة المعروضة: <b>${fmtDate(p.from)} — ${fmtDate(p.to)}</b>${p.custom ? ' (فترة مخصصة)' : ''}</div>
   </div>
   <div id="rep"></div>`;
   view.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
     const pr = periodPresets()[b.dataset.p];
     S.app._repPeriod = { from: pr.from, to: pr.to }; route();
   });
+  const rg = document.getElementById('rng-go');
+  if (rg) rg.onclick = () => {
+    const f = dISO(document.getElementById('rng-from').value);
+    const t = dISO(document.getElementById('rng-to').value);
+    if (!f || !t) { bad('اكتب التاريخ بصيغة يوم/شهر/سنة'); return; }
+    const from = f <= t ? f : t, to = f <= t ? t : f;
+    S.app._repPeriod = { from, to, custom: true }; route();
+  };
+  const rr = document.getElementById('rng-reset');
+  if (rr) rr.onclick = () => { S.app._repPeriod = null; route(); };
   const box = document.getElementById('rep');
   if (cur === 'sales') await reportSales(box, p);
   if (cur === 'balances') await reportBalances(box);
@@ -104,7 +127,10 @@ async function reportSales(box, p) {
   const d = await rpc('api_sales_compare', { p_from: p.from, p_to: p.to });
   const chg = d.prev_total > 0 ? ((d.cur_total - d.prev_total) / d.prev_total) * 100 : null;
   box.innerHTML = `
-  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-sales">طباعة المقارنة</button></div>
+  <div class="row no-print" style="margin-bottom:8px">
+    <button class="btn sm" id="pr-sales">طباعة المقارنة</button>
+    <button class="btn sm ghost" id="ex-sales">تصدير Excel</button>
+  </div>
   <div class="card">
     <div class="grid g3">
       <div class="stat"><div class="lbl">مبيعات ${fmtDate(d.from)} — ${fmtDate(d.to)}</div><div class="val">${money(d.cur_total)}</div></div>
@@ -121,6 +147,19 @@ async function reportSales(box, p) {
       <td class="n tiny">${r.pct == null ? '—' : pct(r.pct)}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا بيانات</div></td></tr>'}
   </table></div></div>
   <div class="tiny muted">الأرقام تشمل الفواتير المسجلة في النظام وحركة المبيعات التاريخية المستوردة من ملفك القديم.</div>`;
+  const exs = document.getElementById('ex-sales');
+  if (exs) exs.onclick = () => {
+    try {
+      const aoa = [['مقارنة المبيعات — من ' + fmtDate(d.from) + ' إلى ' + fmtDate(d.to)], [],
+        ['العميل', 'المحل', 'الفترة الحالية', 'الفترة السابقة', 'الفرق', '%']];
+      (d.rows || []).forEach(r => aoa.push([r.name, r.shop_name || '', Number(r.cur || 0), Number(r.prev || 0), Number(r.diff || 0), r.pct == null ? '' : Number(r.pct)]));
+      aoa.push(['الإجمالي', '', Number(d.cur_total || 0), Number(d.prev_total || 0), Number(d.cur_total || 0) - Number(d.prev_total || 0), chg == null ? '' : Math.round(chg * 100) / 100]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'مقارنة المبيعات');
+      XLSX.writeFile(wb, 'مقارنة-المبيعات-' + d.from + '-' + d.to + '.xlsx');
+      ok('تم تصدير التقرير');
+    } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
+  };
   const pbs = document.getElementById('pr-sales');
   if (pbs) pbs.onclick = () => printDocs([docHTML({
     title: 'مقارنة المبيعات',
