@@ -15,7 +15,7 @@ PAGES.prepare = async function (view) {
       <input class="inp" id="scan" inputmode="text" placeholder="امسح كود الموديل بالكاميرا أو اكتبه" autocomplete="off">
       <button class="btn" id="cam">📷</button>
     </div>
-    <div class="tiny muted" id="hint">الكود اللي بتقراه الكاميرا أو القارئ هو كود الموديل نفسه. الحجز بينقص من المتاح فورًا.</div>
+    <div class="tiny muted" id="hint">الكود اللي بتقراه الكاميرا أو القارئ هو كود الموديل نفسه. الحجز بيتسجل هنا وبس — مش بينقص من رصيد المبيعات.</div>
     <video id="camview" class="hidden" style="width:100%;border-radius:12px;margin-top:8px" playsinline muted></video>
     <button class="btn ghost sm hidden" id="cam-stop" style="margin-top:6px">إيقاف الكاميرا</button>
   </div>
@@ -123,7 +123,7 @@ PAGES.prepare = async function (view) {
              customer_id: (prpick.current() || {}).id || '',
              lines: lines.map(l => ({ item_id: l.item_id, qty: l.qty })) }
       });
-      ok('تم الحجز — الكميات اتخصمت من المتاح');
+      ok('تم تسجيل الحجز — رصيد المبيعات زي ما هو');
       route();
     } catch (e) { err(e); }
   };
@@ -144,7 +144,7 @@ PAGES.prepare = async function (view) {
         <td class="n">${nf(p.qty, 0)}</td><td class="tiny">${fmtDate(p.at)}</td>
         <td><button class="btn sm ghost" data-rel="${p.ref_id}">فك الحجز</button></td></tr>`).join('')}
     </table></div>` : '<div class="empty">لا حجوزات</div>';
-    box.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => confirmBox('فك الحجز', 'ترجع الكميات للمتاح؟', async () => {
+    box.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => confirmBox('فك الحجز', 'يتشال الحجز المسجل؟', async () => {
       try { await rpc('api_prepare_release', { p_ref: b.dataset.rel }); ok('تم فك الحجز'); route(); } catch (e) { err(e); }
     }, 'فك'));
   };
