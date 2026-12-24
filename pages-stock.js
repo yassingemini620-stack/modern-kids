@@ -436,9 +436,20 @@ function ordPhone(v) {
   const t = arDigits(v).replace(/[.\u2026\s]+/g, ' ').trim();
   return t.replace(/\s+/g, ' / ');
 }
+function arNorm(s) {
+  return arClean(s)
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/[\/\\|\u060C,]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+const ORD_HEADERS_N = {};
+Object.keys(ORD_HEADERS).forEach(k => { ORD_HEADERS_N[arNorm(k)] = ORD_HEADERS[k]; });
 function ordHeaderKey(h) {
-  const n = arClean(h).replace(/[\/\\|،,]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return ORD_HEADERS[n] || ORD_HEADERS[n.replace('ال', 'ا')] || null;
+  return ORD_HEADERS_N[arNorm(h)] || null;
 }
 
 function parseOrdersSheet(wb) {
