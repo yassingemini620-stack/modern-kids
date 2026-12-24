@@ -327,9 +327,21 @@ async function stockVoucher(view) {
 /* ---------------- orders ---------------- */
 PAGES.orders = (view, id) => (id === 'new' ? orderForm(view, null) : (id ? orderView(view, id) : ordersList(view)));
 
+function readyText(r) {
+  if (!r || !r.has_lines) return 'بدون أصناف';
+  if (r.complete) return 'مكتمل';
+  const p = Number(r.ready_pct || 0);
+  return p > 0 ? 'جزئي ' + p + '%' : 'ناقص 0%';
+}
+function readyPill(r) {
+  if (!r || !r.has_lines) return '<span class="pill m">بدون أصناف</span>';
+  if (r.complete) return '<span class="pill g">مكتمل</span>';
+  const p = Number(r.ready_pct || 0);
+  return p > 0 ? '<span class="pill o">جزئي ' + p + '%</span>' : '<span class="pill r">ناقص 0%</span>';
+}
 async function ordersList(view) {
   const q = S.app._q_orders || '';
-  let path = 'v_orders_list?select=*&order=order_no.desc&limit=' + LIST_LIMIT;
+  let path = 'v_orders_list?select=*&order=complete.desc,total.desc&limit=' + LIST_LIMIT;
   if (q) {
     let ors = `customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,status.ilike.*${enc(q)}*`;
     if (/^[0-9]+$/.test(q)) ors += `,order_no.eq.${enc(q)}`;
@@ -344,26 +356,27 @@ async function ordersList(view) {
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-ord">طباعة الطلبات</button></div>
   ${taHTML('ta-ord', 'ta-ord-res', 'ابحث برقم الطلب أو اسم العميل أو التليفون', q)}
   <div id="ord-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>العربون</th><th>المتبقي</th><th>الحالة</th><th>التاريخ</th></tr>
+    <tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>العربون</th><th>المتبقي</th><th>الجاهزية</th><th>الحالة</th><th>التاريخ</th></tr>
     ${(rows || []).map(r => `<tr>
       <td><a href="#/orders/${r.id}"><b>${esc(r.order_no || '—')}</b></a></td>
       <td>${esc(r.customer_name || '')}<div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.phone || '')}</div></td>
       <td class="n">${money(r.total)}</td><td class="n">${money(r.deposit)}</td><td class="n"><b>${money(r.remaining)}</b></td>
+      <td>${readyPill(r)}</td>
       <td><span class="pill ${r.status === 'تم التسليم' ? 'g' : 'o'}">${esc(r.status || '')}</span></td>
-      <td class="tiny">${fmtDate(r.order_date)}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">لا طلبات</div></td></tr>'}
+      <td class="tiny">${fmtDate(r.order_date)}</td></tr>`).join('') || '<tr><td colspan="8"><div class="empty">لا طلبات</div></td></tr>'}
   </table></div></div></div>
   <div class="tiny muted">إجمالي المتبقي على الطلبات: <b>${money(totalRem)}</b></div>`;
   bindTA(Object.assign({}, TA.orders));
   const po = document.getElementById('pr-ord');
   if (po) po.onclick = () => printDocs([docHTML({
     title: 'الطلبات', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
-    head: ['رقم', 'العميل', 'المحل', 'الإجمالي', 'العربون', 'المتبقي', 'الحالة', 'التاريخ'],
-    align: ['', 'd', 'd', 'n', 'n', 'n', '', ''],
+    head: ['رقم', 'العميل', 'المحل', 'الإجمالي', 'العربون', 'المتبقي', 'الجاهزية', 'الحالة', 'التاريخ'],
+    align: ['', 'd', 'd', 'n', 'n', 'n', '', '', ''],
     rows: (rows || []).map(r => [esc(r.order_no || ''), esc(r.customer_name || ''), esc(r.shop_name || ''),
-      money(r.total), money(r.deposit), money(r.remaining), esc(r.status || ''), fmtDate(r.order_date)]),
+      money(r.total), money(r.deposit), money(r.remaining), readyText(r), esc(r.status || ''), fmtDate(r.order_date)]),
     foot: ['', 'الإجمالي', '', money((rows || []).reduce((a, r) => a + Number(r.total || 0), 0)),
       money((rows || []).reduce((a, r) => a + Number(r.deposit || 0), 0)),
-      money((rows || []).reduce((a, r) => a + Number(r.remaining || 0), 0)), '', '']
+      money((rows || []).reduce((a, r) => a + Number(r.remaining || 0), 0)), '', '', '']
   })]);
 }
 
@@ -382,7 +395,7 @@ async function orderView(view, id) {
         <div class="tiny muted">${esc(r.shop_name || '')} — ${esc(r.phone || '')}</div>
         <div class="tiny muted">${esc(r.address || '')}</div></div>
       <div><div class="tiny muted">التاريخ / الحالة</div><b>${fmtDate(r.order_date)}</b>
-        <div><span class="pill ${rd.ready ? 'g' : 'o'}">${rd.ready ? 'جاهز بالكامل من المخزن' : 'ناقص من المخزن'}</span></div></div>
+        <div><span class="pill ${rd.ready ? 'g' : (Number(rd.pct || 0) > 0 ? 'o' : 'r')}">${rd.ready ? 'مكتمل — كل الأصناف متاحة' : (Number(rd.pct || 0) > 0 ? 'جزئي — ' + Number(rd.pct) + '% من الأصناف متاح' : (rd.has_lines ? 'ناقص — لا يوجد متاح' : 'بدون أصناف'))}</span></div></div>
     </div>
     <div class="totbox g3t">
       <div class="r"><span>الإجمالي</span><b>${money(r.total)}</b></div>
