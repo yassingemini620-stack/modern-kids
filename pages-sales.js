@@ -210,7 +210,7 @@ async function invoiceEditor(view, kind) {
       <td class="n"><input data-f="item_code" value="${esc(l.item_code)}" placeholder="الكود" list="item-codes">
         <datalist id="item-codes">${items.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</datalist></td>
       <td class="desccell"><div class="desc-view" data-descview="${i}">${l.item_desc ? esc(l.item_desc) : '<span class="muted">اسم الصنف</span>'}</div><input data-f="item_desc" value="${esc(l.item_desc)}" placeholder="اسم الصنف">
-        ${stock !== null ? `<div class="stockhint">المتاح بعد الحجز: ${nf(stock, 0)}</div>` : ''}</td>
+        ${stock !== null ? `<div class="stockhint">المتاح: ${nf(stock, 0)}</div>` : ''}</td>
       <td class="n"><input data-f="qty" inputmode="decimal" value="${l.qty}"></td>
       <td class="n"><input data-f="price" inputmode="decimal" value="${l.price}" ${canPrice ? '' : 'disabled'}></td>
       <td class="n"><b class="line-tot">0.00</b></td>
@@ -275,7 +275,7 @@ async function invoiceEditor(view, kind) {
       const stock = Number(it.qty_available != null ? it.qty_available : it.stock_qty || 0);
       let hint = tr.querySelector('.stockhint');
       if (!hint) { hint = document.createElement('div'); hint.className = 'stockhint'; tr.children[1].appendChild(hint); }
-      hint.textContent = 'المتاح بعد الحجز: ' + nf(stock, 0);
+      hint.textContent = 'المتاح: ' + nf(stock, 0);
     }
     recalc();
   }
