@@ -353,7 +353,11 @@ async function ordersList(view) {
   <div class="page-title">الطلبات
     <div class="sp">${can('orders.create') ? '<a class="btn" href="#/orders/new">+ طلب</a>' : ''}</div>
   </div>
-  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-ord">طباعة الطلبات</button></div>
+  <div class="row no-print" style="margin-bottom:8px">
+    <button class="btn sm" id="pr-ord">طباعة الطلبات</button>
+    ${can('orders.create') ? '<button class="btn sm ghost" id="ord-imp">استيراد من ملف</button>' : ''}
+    <button class="btn sm ghost" id="ord-exp">تصدير ملف</button>
+  </div>
   ${taHTML('ta-ord', 'ta-ord-res', 'ابحث برقم الطلب أو اسم العميل أو التليفون', q)}
   <div id="ord-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>العربون</th><th>المتبقي</th><th>الجاهزية</th><th>الحالة</th><th>التاريخ</th></tr>
@@ -367,6 +371,10 @@ async function ordersList(view) {
   </table></div></div></div>
   <div class="tiny muted">إجمالي المتبقي على الطلبات: <b>${money(totalRem)}</b></div>`;
   bindTA(Object.assign({}, TA.orders));
+  const oi = document.getElementById('ord-imp');
+  if (oi) oi.onclick = () => ordersImportStart();
+  const oe = document.getElementById('ord-exp');
+  if (oe) oe.onclick = () => ordersExport();
   const po = document.getElementById('pr-ord');
   if (po) po.onclick = () => printDocs([docHTML({
     title: 'الطلبات', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
@@ -378,6 +386,192 @@ async function ordersList(view) {
       money((rows || []).reduce((a, r) => a + Number(r.deposit || 0), 0)),
       money((rows || []).reduce((a, r) => a + Number(r.remaining || 0), 0)), '', '', '']
   })]);
+}
+
+
+/* ---------------- orders import / export (booking sheet shape) ---------------- */
+const ORD_HEADERS = {
+  'رقم الطلب': 'order_no',
+  'اسم العميل': 'customer_name',
+  'اسم المحل': 'shop_name',
+  'رقم الهاتف': 'phone',
+  'العنوان المكان': 'address',
+  'الاجمالي قبل العربون': 'total',
+  'مبلغ العربون': 'deposit',
+  'نوع العربون': 'deposit_type',
+  'المتبقي بعد العربون': 'remaining',
+  'الحالة': 'status',
+  'التاريخ': 'date'
+};
+const ORD_EXPORT_HEAD = ['رقم الطلب','اسم العميل','اسم المحل','رقم الهاتف','العنوان / المكان','الإجمالي قبل العربون','مبلغ العربون','نوع العربون','المتبقي بعد العربون','الحالة','التاريخ'];
+
+function arClean(v) {
+  return String(v == null ? '' : v).replace(/[\u200e\u200f\u202a-\u202e\u061c]/g, '').trim();
+}
+function arDigits(v) {
+  return arClean(v).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+}
+function ordNum(v) {
+  const t = arDigits(v).replace(/[,٬\s]/g, '').replace(/[^\d.\-]/g, '');
+  if (!t || t === '-' || t === '.') return null;
+  const n = Number(t);
+  return isFinite(n) ? n : null;
+}
+function ordDate(v) {
+  if (v instanceof Date && !isNaN(v)) {
+    const p = n => String(n).padStart(2, '0');
+    return v.getFullYear() + '-' + p(v.getMonth() + 1) + '-' + p(v.getDate());
+  }
+  const t = arDigits(v);
+  let m = t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+  if (m) return m[1] + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[3]).padStart(2, '0');
+  m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if (m) {
+    let y = +m[3]; if (y < 100) y += 2000;
+    return y + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0');
+  }
+  return null;
+}
+function ordPhone(v) {
+  const t = arDigits(v).replace(/[.\u2026\s]+/g, ' ').trim();
+  return t.replace(/\s+/g, ' / ');
+}
+function ordHeaderKey(h) {
+  const n = arClean(h).replace(/[\/\\|،,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return ORD_HEADERS[n] || ORD_HEADERS[n.replace('ال', 'ا')] || null;
+}
+
+function parseOrdersSheet(wb) {
+  const name = wb.SheetNames.indexOf('الطلبات') >= 0 ? 'الطلبات' : wb.SheetNames[0];
+  const ws = wb.Sheets[name];
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false });
+  if (!aoa.length) return { rows: [], flags: [], sheet: name, headerOk: false };
+  let hi = 0;
+  for (let i = 0; i < Math.min(aoa.length, 10); i++) {
+    const hits = (aoa[i] || []).filter(c => ordHeaderKey(c)).length;
+    if (hits >= 3) { hi = i; break; }
+  }
+  const head = aoa[hi] || [];
+  const colmap = {};
+  head.forEach((h, i) => { const k = ordHeaderKey(h); if (k && colmap[k] == null) colmap[k] = i; });
+  const headerOk = ['order_no', 'customer_name', 'total', 'date'].every(k => colmap[k] != null);
+  const rows = [], flags = [];
+  const seen = {};
+  for (let i = hi + 1; i < aoa.length; i++) {
+    const r = aoa[i] || [];
+    if (!r.some(c => arClean(c) !== '')) continue;
+    const get = k => colmap[k] == null ? '' : r[colmap[k]];
+    const no = ordNum(get('order_no'));
+    const total = ordNum(get('total'));
+    const dep = ordNum(get('deposit'));
+    const rem = ordNum(get('remaining'));
+    const date = ordDate(get('date'));
+    const phoneRaw = arClean(get('phone'));
+    const problems = [];
+    if (no == null) problems.push('رقم الطلب غير مقروء');
+    if (total == null) problems.push('الإجمالي غير مقروء');
+    if (date == null) problems.push('التاريخ غير مقروء');
+    if (phoneRaw.indexOf('.') >= 0) problems.push('رقم الهاتف فيه أكثر من رقم');
+    if (!arClean(get('customer_name'))) problems.push('اسم العميل فاضي');
+    if (no != null) { if (seen[no]) problems.push('رقم طلب مكرر في الملف'); seen[no] = 1; }
+    rows.push({
+      order_no: no == null ? '' : String(no),
+      customer_name: arClean(get('customer_name')),
+      shop_name: arClean(get('shop_name')),
+      phone: ordPhone(phoneRaw),
+      address: arClean(get('address')),
+      total: total == null ? 0 : total,
+      deposit: dep == null ? 0 : dep,
+      deposit_type: arClean(get('deposit_type')),
+      remaining: rem == null ? (total == null ? 0 : total - (dep || 0)) : rem,
+      status: arClean(get('status')) || 'قيد الانتظار',
+      date: date || todayISO(),
+      _line: i + 1,
+      _problems: problems
+    });
+  }
+  return { rows, flags: rows.filter(r => r._problems.length), sheet: name, headerOk };
+}
+
+function ordersImportStart() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.xlsx,.xls';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    try {
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+      const res = parseOrdersSheet(wb);
+      ordersImportPreview(res, f.name);
+    } catch (e) { err('مش قادر أقرا الملف: ' + (e && e.message ? e.message : e)); }
+  };
+  inp.click();
+}
+
+async function ordersImportPreview(res, fileName) {
+  if (!res.rows.length) { bad('الملف مفيهوش صفوف'); return; }
+  const existing = await sel('v_orders_list?select=order_no&limit=5000').catch(() => []);
+  const have = {};
+  (existing || []).forEach(o => { have[Number(o.order_no)] = 1; });
+  const dup = res.rows.filter(r => r.order_no && have[Number(r.order_no)]);
+  const fresh = res.rows.filter(r => !(r.order_no && have[Number(r.order_no)]));
+  const flagged = res.rows.filter(r => r._problems.length);
+  const shown = flagged.slice(0, 12).map(r => `<tr><td class="tiny">${r._line}</td>
+      <td class="tiny">${esc(r.order_no || '—')}</td><td class="tiny">${esc(r.customer_name || '—')}</td>
+      <td class="tiny">${esc(r.date)}</td><td class="tiny">${money(r.total)}</td>
+      <td class="tiny" style="color:var(--bad)">${esc(r._problems.join(' — '))}</td></tr>`).join('');
+  openModal(`
+    <h3>استيراد طلبات — ${esc(fileName || '')}</h3>
+    <div class="small">الشيت: <b>${esc(res.sheet)}</b>${res.headerOk ? '' : ' — <span style="color:var(--bad)">عناوين الأعمدة مش مفهومة بالكامل</span>'}</div>
+    <div class="totbox" style="margin-top:10px">
+      <div class="r"><span>صفوف في الملف</span><b>${intf(res.rows.length)}</b></div>
+      <div class="r"><span>هيتم استيرادها</span><b>${intf(fresh.length)}</b></div>
+      <div class="r"><span>مرقّمة بالفعل ومش هتتكرر</span><b>${intf(dup.length)}</b></div>
+      <div class="r"><span>صفوف فيها بيانات غير مقروءة</span><b>${intf(flagged.length)}</b></div>
+    </div>
+    ${flagged.length ? `<div class="small" style="margin-top:8px">الصفوف دي هتتستورد برضه، بس متعالَم عليها:</div>
+    <div class="tbl-wrap" style="max-height:220px;overflow:auto"><table class="tbl">
+      <tr><th>سطر</th><th>رقم</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>المشكلة</th></tr>${shown}</table></div>
+    ${flagged.length > 12 ? `<div class="tiny muted">و${intf(flagged.length - 12)} صف كمان بنفس الحالة</div>` : ''}` : ''}
+    <div class="foot"><button class="btn ghost" id="i-cancel">إلغاء</button>
+      <button class="btn" id="i-go">استيراد ${intf(fresh.length)} طلب</button></div>`, {
+    onMount(box) {
+      box.querySelector('#i-cancel').onclick = closeModal;
+      box.querySelector('#i-go').onclick = async () => {
+        const btn = box.querySelector('#i-go'); btn.disabled = true; btn.textContent = 'جارٍ الاستيراد…';
+        try {
+          const payload = fresh.map(r => ({
+            order_no: r.order_no, customer_name: r.customer_name, shop_name: r.shop_name,
+            phone: r.phone, address: r.address, total: r.total, deposit: r.deposit,
+            deposit_type: r.deposit_type, remaining: r.remaining, status: r.status, date: r.date
+          }));
+          const out = await rpc('api_import_orders', { p_rows: payload });
+          closeModal(); ok('تم استيراد ' + intf(out.inserted || 0) + ' طلب' + (out.skipped ? ' — اتجاهل ' + intf(out.skipped) : ''));
+          route();
+        } catch (e) { err(e); btn.disabled = false; btn.textContent = 'استيراد'; }
+      };
+    }
+  });
+}
+
+async function ordersExport() {
+  try {
+    const rows = await sel('v_orders_list?select=*&order=order_no.asc&limit=5000');
+    const aoa = [ORD_EXPORT_HEAD.slice()];
+    (rows || []).forEach(r => aoa.push([
+      Number(r.order_no) || '', r.customer_name || '', r.shop_name || '', r.phone || '', r.address || '',
+      Number(r.total || 0), Number(r.deposit || 0), r.deposit_type || '',
+      Number(r.remaining || 0), r.status || '', arNum(fmtDate(r.order_date))
+    ]));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 10 }, { wch: 22 }, { wch: 20 }, { wch: 20 }, { wch: 22 }, { wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'الطلبات');
+    XLSX.writeFile(wb, 'الطلبات-' + todayISO() + '.xlsx');
+    ok('تم تصدير ' + intf((rows || []).length) + ' طلب');
+  } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
 }
 
 async function orderView(view, id) {
