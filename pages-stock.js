@@ -611,6 +611,7 @@ async function orderView(view, id) {
   if (!r) { view.innerHTML = '<div class="empty">الطلب غير موجود</div>'; return; }
   const rd = await rpc('api_order_readiness', { p_order: id });
   const lines = rd.lines || [];
+  const inv = (await sel('invoices', 'select=id,number&order_id=eq.' + enc(id) + '&status=eq.active'))[0];
   view.innerHTML = `
   <div class="page-title">طلب ${esc(r.order_no || '')}
     <div class="sp"><a class="btn ghost" href="#/orders">رجوع</a>${can('orders.edit') ? '<button class="btn" id="edit">تعديل</button>' : ''}</div>
@@ -639,16 +640,24 @@ async function orderView(view, id) {
         : '<tr><td colspan="5"><div class="empty">الطلب مسجّل بإجمالي فقط بدون أصناف</div></td></tr>'}
   </table></div></div>
   <div class="card"><div class="row">
+    ${inv ? `<a class="btn g sm" href="#/invoices/${inv.id}">فاتورة ${esc(inv.number)} — تم التسليم</a>`
+      : (can('invoices.create') && lines.length ? '<button class="btn g sm" id="to-inv">تسجيل فاتورة من الاستمارة</button>' : '')}
     ${can('orders.edit') ? `<button class="btn ghost sm" id="set-wait">قيد الانتظار</button>
       <button class="btn g sm" id="set-done">تم التسليم</button>` : ''}
     ${can('orders.delete') ? '<button class="btn r sm" id="del">حذف</button>' : ''}
-  </div></div>`;
+  </div>
+  <div class="tiny muted" style="margin-top:6px">تسجيل الفاتورة بينزّل أصناف الاستمارة من المخزن مرة واحدة، والطلب يتحول «تم التسليم». ولو الاستمارة اتسجلت قبل كده، النظام يرفض ويقول رقم الفاتورة.</div></div>`;
   const ed = document.getElementById('edit');
   if (ed) ed.onclick = () => orderForm(view, r);
   const w = document.getElementById('set-wait'), d = document.getElementById('set-done');
   const setStatus = async s => { try { await rpc('api_save_order', { p: { id, customer_id: r.customer_id, customer_name: r.customer_name, shop_name: r.shop_name, phone: r.phone, address: r.address, total: r.total, deposit: r.deposit, remaining: r.remaining, order_date: r.order_date, status: s, lines: lines.map(l => ({ item_id: l.item_id, item_code: l.item_code, item_desc: l.item_desc, qty: l.qty, price: l.price })) } }); ok('تم التحديث'); route(); } catch (e) { err(e); } };
   if (w) w.onclick = () => setStatus('قيد الانتظار');
   if (d) d.onclick = () => setStatus('تم التسليم');
+  const ti = document.getElementById('to-inv');
+  if (ti) ti.onclick = () => confirmBox('تسجيل فاتورة من الاستمارة', 'هيتعمل فاتورة بأصناف الاستمارة، والمخزن هينقص مرة واحدة بس، والطلب يتحول «تم التسليم». تكمل؟', async () => {
+    try { const r2 = await rpc('api_order_to_invoice', { p_order: id }); ok('تم تسجيل فاتورة ' + (r2.number || '') + ' — المخزن نقص مرة واحدة'); location.hash = '#/invoices/' + r2.invoice_id; }
+    catch (e) { err(e); }
+  }, 'تسجيل');
   const dl = document.getElementById('del');
   if (dl) dl.onclick = () => confirmBox('حذف الطلب', 'متأكد؟', async () => { try { await rpc('api_delete_order', { p_id: id }); ok('تم الحذف'); location.hash = '#/orders'; } catch (e) { err(e); } }, 'حذف');
 }
