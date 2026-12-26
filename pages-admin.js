@@ -3,32 +3,88 @@
 /* ---------------- customers ---------------- */
 PAGES.customers = (view, id) => (id ? customerView(view, id) : customersPage(view));
 
+function fmtMonth(iso) {
+  const p = String(iso || '').slice(0, 10).split('-');
+  return p.length === 3 ? p[1] + '/' + p[0] : '';
+}
+function monthISO(v, end) {
+  const t = arDigits(v).replace(/[^0-9\/]/g, '');
+  let m = t.match(/^(\d{1,2})[\/](\d{4})$/);
+  if (!m) { const m2 = t.match(/^(\d{4})[\/](\d{1,2})$/); if (m2) m = [m2[0], m2[2], m2[1]]; }
+  if (!m) return '';
+  const mo = +m[1], y = +m[2];
+  if (mo < 1 || mo > 12) return '';
+  if (end) { const d = new Date(y, mo, 0); return y + '-' + String(mo).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  return y + '-' + String(mo).padStart(2, '0') + '-01';
+}
+
 async function customersPage(view) {
   const q = S.app._q_cust || '';
-  const rows = await customersList(q);
-  const debt = (rows || []).reduce((a, r) => a + Math.max(0, Number(r.balance || 0)), 0);
+  const per = S.app._custPeriod || null;
+  const rows = per ? await rpc('api_customers_period', { p_from: per.from, p_to: per.to }) : await customersList(q);
+  const shown = per ? (rows || []).filter(r => Number(r.sales) || Number(r.returns) || Number(r.collected) || (S.app._custAll && Number(r.balance))) : (rows || []);
+  const debt = (shown || []).reduce((a, r) => a + Math.max(0, Number(r.balance || 0)), 0);
   view.innerHTML = `
   <div class="page-title">العملاء
     <div class="sp">${can('customers.create') ? '<button class="btn" id="add">+ عميل</button>' : ''}</div>
   </div>
+  <div class="card no-print" style="margin-bottom:10px">
+    <div class="grid g2">
+      <div class="field"><label>من شهر</label>
+        <input class="inp" id="cp-from" inputmode="numeric" placeholder="شهر/سنة — مثال 08/2026" value="${per ? fmtMonth(per.from) : ''}"></div>
+      <div class="field"><label>إلى شهر</label>
+        <input class="inp" id="cp-to" inputmode="numeric" placeholder="شهر/سنة — مثال 12/2026" value="${per ? fmtMonth(per.to) : ''}"></div>
+    </div>
+    <div class="row" style="margin-top:8px;gap:6px">
+      <button class="btn sm" id="cp-go">عرض الفترة</button>
+      <button class="btn sm ghost" id="cp-season">الموسم الحالي (من 8 لليوم)</button>
+      ${per ? '<button class="btn sm ghost" id="cp-clear">إلغاء الفترة</button>' : ''}
+      ${per ? `<button class="btn sm ghost" id="cp-all">${S.app._custAll ? 'الذين عليهم حركة فقط' : 'كل العملاء'}</button>` : ''}
+    </div>
+    <div class="tiny muted" style="margin-top:6px">${per ? 'الفترة: <b>' + fmtDate(per.from) + ' — ' + fmtDate(per.to) + '</b> — الأرقام دي خاصة بالفترة، والرصيد محسوب حتى آخر يوم فيها.' : 'من غير فترة: الأرقام كلها من أول يوم.'}</div>
+  </div>
   ${taHTML('ta-cust', 'ta-cust-res', 'ابحث بالاسم أو المحل أو التليفون - النتائج تظهر وأنت بتكتب', q)}
   <div id="cust-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th></th></tr>
-    ${(rows || []).map(r => `<tr>
+    ${per ? `<tr><th>العميل</th><th class="hide-sm">مبيعات الفترة</th><th class="hide-sm">مرتجع</th><th class="hide-sm">محصّل</th><th>الرصيد</th><th></th></tr>`
+      : `<tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th></th></tr>`}
+    ${(shown || []).map(r => `<tr>
       <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
         <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div>
         ${r.period_purchases ? `<div class="tiny muted" style="white-space:nowrap">مشتريات الفترة ${money(r.period_purchases)}</div>` : ''}</td>
-      <td class="tiny num-ltr">${esc(r.phone || '—')}</td>
-      <td class="n hide-sm">${money(r.sales_total)}</td>
-      <td class="n hide-sm">${money(r.collected_total)}</td>
+      ${per ? `<td class="n hide-sm">${money(r.sales)}</td><td class="n hide-sm">${money(r.returns)}</td>
+        <td class="n hide-sm">${money(r.collected)}</td><td class="n"><b>${money(r.balance)}</b></td>`
+      : `<td class="tiny num-ltr">${esc(r.phone || '—')}</td><td class="n hide-sm">${money(r.sales_total)}</td>
+        <td class="n hide-sm">${money(r.collected_total)}</td>`}
       <td>${can('customers.edit') ? `<button class="btn sm ghost" data-edit="${r.id}" title="تعديل">✏️</button>` : ''}</td>
-    </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا عملاء</div></td></tr>'}
+    </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا عملاء في الفترة دي</div></td></tr>'}
   </table></div></div></div>
-  <div class="tiny muted">${intf((rows || []).length)} عميل</div>
+  <div class="tiny muted">${intf((shown || []).length)} عميل${per ? ' عليهم حركة في الفترة' : ''}</div>
   <div class="tiny muted" style="margin-top:4px">«مشتريات الفترة» رقم من ملفه القديم (إجمالي مشتريات خلال فترة)، مش مديونية ومش داخل في الرصيد.</div>`;
   bindTA(Object.assign({}, TA.customers));
   const add = document.getElementById('add');
   if (add) add.onclick = () => customerForm(null);
+  const cg = document.getElementById('cp-go');
+  if (cg) cg.onclick = () => {
+    const f = monthISO(document.getElementById('cp-from').value, false);
+    const t = monthISO(document.getElementById('cp-to').value, true);
+    if (!f || !t) { bad('اكتب الشهر بصيغة شهر/سنة — مثال 08/2026'); return; }
+    S.app._custPeriod = f <= t ? { from: f, to: t } : { from: t, to: f };
+    S.app._custAll = false;
+    route();
+  };
+  const cs2 = document.getElementById('cp-season');
+  if (cs2) cs2.onclick = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const start = (now.getMonth() + 1) >= 8 ? y : y - 1;
+    S.app._custPeriod = { from: start + '-08-01', to: todayISO() };
+    S.app._custAll = false;
+    route();
+  };
+  const cc = document.getElementById('cp-clear');
+  if (cc) cc.onclick = () => { S.app._custPeriod = null; route(); };
+  const ca = document.getElementById('cp-all');
+  if (ca) ca.onclick = () => { S.app._custAll = !S.app._custAll; route(); };
   view.querySelectorAll('[data-edit]').forEach(b => b.onclick = e => {
     e.preventDefault(); e.stopPropagation();
     const row = (rows || []).find(x => x.id === b.dataset.edit);
