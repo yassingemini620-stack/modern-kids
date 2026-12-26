@@ -235,7 +235,7 @@ async function reportSales(box, p) {
 }
 
 async function reportBalances(box) {
-  const rows = await sel('v_customer_balances', 'select=*&order=balance.desc&limit=500');
+  const rows = await selAll('v_customer_balances?select=*&order=balance.desc');
   const tot = (rows || []).reduce((a, r) => a + Number(r.balance || 0), 0);
   box.innerHTML = `
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-bal">طباعة الأرصدة</button></div>
@@ -261,7 +261,7 @@ async function reportBalances(box) {
 }
 
 async function reportStock(box) {
-  const rows = await sel('v_item_stock', 'select=*&order=stock_qty.desc&limit=1000');
+  const rows = await selAll('v_item_stock?select=*&order=stock_qty.desc');
   const val = (rows || []).reduce((a, r) => a + Number(r.stock_qty || 0) * Number(r.cost_price || 0), 0);
   box.innerHTML = `
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-stock">طباعة المخزون</button></div>
@@ -315,10 +315,10 @@ PAGES.staff = (view, id) => (id ? staffPerms(view, id) : staffList(view));
 
 async function staffList(view) {
   const q = S.app._q_staff || '';
-  let sp = 'staff?select=id,name,phone,job_title,is_admin,active,last_login_at&order=name.asc&limit=' + LIST_LIMIT;
+  let sp = 'staff?select=id,name,phone,job_title,is_admin,active,last_login_at&order=name.asc';
   if (q) sp += `&or=(name.ilike.*${enc(q)}*,job_title.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*)`;
   const rows = await sel(sp);
-  const perms = await sel('staff_permissions', 'select=staff_id,perm&limit=5000');
+  const perms = await selAll('staff_permissions?select=staff_id,perm');
   const counts = {};
   (perms || []).forEach(p => counts[p.staff_id] = (counts[p.staff_id] || 0) + 1);
   const cat = await sel('perm_catalog', 'select=*');
