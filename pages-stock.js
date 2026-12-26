@@ -209,10 +209,10 @@ PAGES.inventory = (view, id) => (id === 'new' ? stockVoucher(view) : inventoryLi
 async function inventoryList(view) {
   const f = S.app._invFilter || '';
   const q = S.app._q_inv || '';
-  let path = 'v_stock_moves_list?select=*&order=moved_at.desc&limit=' + LIST_LIMIT;
+  let path = 'v_stock_moves_list?select=*&order=moved_at.desc';
   if (f) path += '&kind=eq.' + f;
   if (q) path += `&or=(item_code.ilike.*${enc(q)}*,item_name.ilike.*${enc(q)}*,colour.ilike.*${enc(q)}*,note.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*)`;
-  const rows = await sel(path);
+  const rows = q ? await sel(path + '&limit=50') : await selAll(path);
   const labels = { in: 'وارد', out: 'منصرف', return: 'مرتجع', defect: 'ديفو', breakage: 'كسر', adjust: 'تسوية' };
   const cls = { in: 'g', out: 'b', return: 'o', defect: 'r', breakage: 'r', adjust: 'm' };
   view.innerHTML = `
@@ -344,13 +344,13 @@ async function ordersList(view) {
   const tab = S.app._ordTab || 'open';
   const sort = S.app._ordSort || 'new';
   const orderBy = sort === 'old' ? 'order_no.asc' : sort === 'ready' ? 'complete.desc,total.desc' : 'order_no.desc';
-  let path = 'v_orders_list?select=*&order=' + orderBy + '&limit=2000';
+  let path = 'v_orders_list?select=*&order=' + orderBy;
   if (q) {
     let ors = `customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,status.ilike.*${enc(q)}*`;
     if (/^[0-9]+$/.test(q)) ors += `,order_no.eq.${enc(q)}`;
     path += '&or=(' + ors + ')';
   }
-  const allRows = await sel(path);
+  const allRows = q ? await sel(path + '&limit=100') : await selAll(path);
   const isDone = r => String(r.status || '') === 'تم التسليم';
   const isPartial = r => !isDone(r) && r.has_lines && !r.complete && Number(r.ready_pct || 0) > 0;
   const isComplete = r => !isDone(r) && !!r.complete;
@@ -566,7 +566,7 @@ function ordersImportStart() {
 
 async function ordersImportPreview(res, fileName) {
   if (!res.rows.length) { bad('الملف مفيهوش صفوف'); return; }
-  const existing = await sel('v_orders_list?select=order_no&limit=5000').catch(() => []);
+  const existing = await selAll('v_orders_list?select=order_no').catch(() => []);
   const have = {};
   (existing || []).forEach(o => { have[Number(o.order_no)] = 1; });
   const dup = res.rows.filter(r => r.order_no && have[Number(r.order_no)]);
@@ -612,7 +612,7 @@ async function ordersImportPreview(res, fileName) {
 
 async function ordersExport() {
   try {
-    const rows = await sel('v_orders_list?select=*&order=order_no.asc&limit=5000');
+    const rows = await selAll('v_orders_list?select=*&order=order_no.asc');
     const aoa = [ORD_EXPORT_HEAD.slice()];
     (rows || []).forEach(r => aoa.push([
       Number(r.order_no) || '', r.customer_name || '', r.shop_name || '', r.phone || '', r.address || '',
