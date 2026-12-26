@@ -4,7 +4,7 @@
 PAGES.items = async function (view) {
   const q = S.app._q_items || '';
   const cat = S.app._q_items_cat || '';
-  const lim = S.app._items_limit || 300;
+  const lim = S.app._items_limit || 0;
   const [rows, counts] = await Promise.all([itemsList(q, cat, lim), rpc('api_item_counts').catch(() => null)]);
   const showCost = can('items.cost');
   view.innerHTML = `
@@ -65,7 +65,7 @@ PAGES.items = async function (view) {
   </div>`}`;
   bindTA(Object.assign({}, TA.items));
   view.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
-    S.app._q_items_cat = b.dataset.cat; S.app._items_limit = 300; route();
+    S.app._q_items_cat = b.dataset.cat; S.app._items_limit = 0; route();
   });
   const moreBtn = document.getElementById('items-more');
   if (moreBtn) moreBtn.onclick = () => { S.app._items_limit = (S.app._items_limit || 300) + 300; route(); };
