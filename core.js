@@ -146,7 +146,21 @@ function setting(k, d) { return (S.app && S.app[k] != null) ? S.app[k] : d; }
 
 
 /* ---------- list search ---------- */
-const LIST_LIMIT = 200;
+const LIST_LIMIT = 1000;
+/* fetch every row, paging past the server's per-request row cap */
+async function selAll(path, pageSize) {
+  const ps = pageSize || 1000;
+  const base = path.replace(/([?&])limit=\d+/g, '$1').replace(/[?&]$/, '');
+  const sep = base.includes('?') ? '&' : '?';
+  let out = [], off = 0;
+  for (let i = 0; i < 40; i++) {
+    const chunk = await sel(base + sep + 'limit=' + ps + '&offset=' + off);
+    out = out.concat(chunk || []);
+    if (!chunk || chunk.length < ps) break;
+    off += ps;
+  }
+  return out;
+}
 function searchInput(id, ph, val) {
   return `<div class="search"><input class="inp" id="${id}" placeholder="${ph}" value="${esc(val || '')}" autocomplete="off"></div>`;
 }
@@ -312,15 +326,15 @@ function newCustomerInline(name, onCreated) {
   });
 }
 async function customersList(q) {
-  let path = 'v_customer_balances?select=*&order=name.asc&limit=' + LIST_LIMIT;
-  if (q) path = 'v_customer_balances?select=*&order=name.asc&limit=15&or=(name.ilike.*' + enc(q) + '*,shop_name.ilike.*' + enc(q) + '*,phone.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*)';
-  return sel(path);
+  if (q) return sel('v_customer_balances?select=*&order=name.asc&limit=50&or=(name.ilike.*' + enc(q) + '*,shop_name.ilike.*' + enc(q) + '*,phone.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*)');
+  return selAll('v_customer_balances?select=*&order=name.asc');
 }
 async function itemsList(q, cat, limit) {
-  let path = 'v_item_stock?select=*&order=name.asc&limit=' + (limit || LIST_LIMIT);
+  let path = 'v_item_stock?select=*&order=name.asc';
   if (cat) path += '&category=eq.' + enc(cat);
   if (q) path += '&or=(name.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*,barcode.eq.' + enc(q) + '*,colour.ilike.*' + enc(q) + '*)';
-  return sel(path);
+  if (q || limit) return sel(path + '&limit=' + (limit || 50));
+  return selAll(path);
 }
 
 /* ---------- auth ---------- */
