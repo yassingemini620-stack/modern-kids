@@ -342,7 +342,9 @@ function readyPill(r) {
 async function ordersList(view) {
   const q = S.app._q_orders || '';
   const tab = S.app._ordTab || 'open';
-  let path = 'v_orders_list?select=*&order=complete.desc,total.desc&limit=2000';
+  const sort = S.app._ordSort || 'new';
+  const orderBy = sort === 'old' ? 'order_no.asc' : sort === 'ready' ? 'complete.desc,total.desc' : 'order_no.desc';
+  let path = 'v_orders_list?select=*&order=' + orderBy + '&limit=2000';
   if (q) {
     let ors = `customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,status.ilike.*${enc(q)}*`;
     if (/^[0-9]+$/.test(q)) ors += `,order_no.eq.${enc(q)}`;
@@ -374,12 +376,17 @@ async function ordersList(view) {
       .map(([k, lbl, n]) => `<button class="btn sm ${tab === k ? '' : 'ghost'}" data-tab="${k}">${lbl} (${intf(n)})</button>`).join('')}
   </div>
   <div class="row no-print" style="margin-bottom:8px">
+    <select class="inp" id="ord-sort" style="width:auto;padding:6px 10px;font-size:13px">
+      <option value="new"${sort === 'new' ? ' selected' : ''}>الأحدث أولاً</option>
+      <option value="old"${sort === 'old' ? ' selected' : ''}>الأقدم أولاً</option>
+      <option value="ready"${sort === 'ready' ? ' selected' : ''}>الأقل جاهزية أولاً</option>
+    </select>
     <button class="btn sm" id="pr-ord">طباعة الطلبات</button>
     ${can('orders.create') ? '<button class="btn sm ghost" id="ord-imp">استيراد من ملف</button>' : ''}
     <button class="btn sm ghost" id="ord-exp">تصدير ملف</button>
   </div>
   ${taHTML('ta-ord', 'ta-ord-res', 'ابحث برقم الطلب أو اسم العميل أو التليفون', q)}
-  <div id="ord-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  <div id="ord-list"><div class="card ord-table" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>العربون</th><th>المتبقي</th><th>الجاهزية</th><th>الحالة</th><th>التاريخ</th></tr>
     ${(rows || []).map(r => `<tr>
       <td><a href="#/orders/${r.id}"><b>${esc(r.order_no || '—')}</b></a></td>
@@ -389,9 +396,24 @@ async function ordersList(view) {
       <td><span class="pill ${r.status === 'تم التسليم' ? 'g' : 'o'}">${esc(r.status || '')}</span></td>
       <td class="tiny">${fmtDate(r.order_date)}</td></tr>`).join('') || '<tr><td colspan="8"><div class="empty">لا طلبات</div></td></tr>'}
   </table></div></div></div>
+  <div class="ord-cards">
+    ${(rows || []).map(r => `<a class="ord-card" href="#/orders/${r.id}">
+      <div class="oc-top"><span class="oc-no">${esc(r.order_no || '—')}</span>
+        <span class="pill ${r.status === 'تم التسليم' ? 'g' : 'o'}">${esc(r.status || '')}</span></div>
+      <div class="oc-name">${esc(r.customer_name || '')}</div>
+      <div class="oc-sub">${esc(r.shop_name || '')}${r.phone ? ' — ' + esc(r.phone) : ''}</div>
+      <div class="oc-grid">
+        <div><span>الإجمالي</span><b>${money(r.total)}</b></div>
+        <div><span>المتبقي</span><b>${money(r.remaining)}</b></div>
+        <div><span>الجاهزية</span>${readyPill(r)}</div>
+        <div><span>التاريخ</span><b>${fmtDate(r.order_date)}</b></div>
+      </div></a>`).join('') || '<div class="empty">لا طلبات</div>'}
+  </div>
   <div class="tiny muted">إجمالي المتبقي على الطلبات: <b>${money(totalRem)}</b></div>`;
   bindTA(Object.assign({}, TA.orders));
   view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.app._ordTab = b.dataset.tab; route(); });
+  const srt = document.getElementById('ord-sort');
+  if (srt) srt.onchange = () => { S.app._ordSort = srt.value; route(); };
   const oi = document.getElementById('ord-imp');
   if (oi) oi.onclick = () => ordersImportStart();
   const oe = document.getElementById('ord-exp');
