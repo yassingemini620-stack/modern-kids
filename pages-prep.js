@@ -167,8 +167,11 @@ function qrSvg(text) {
 PAGES.qr = async function (view) {
   const q = S.app._q_qr || '';
   const cat = S.app._cat_qr || '';
+  const col = S.app._col_qr || '';
   const all = await itemsList('', '', 2000);
-  const rows = await itemsList(q, cat, 2000);
+  let rows = await itemsList(q, cat, 2000);
+  const colours = [...new Set((rows || []).map(i => i.colour).filter(Boolean))].sort();
+  if (col) rows = (rows || []).filter(i => (i.colour || '') === col);
   const cats = ['', 'بيبى', 'وسط', 'محير'];
   const counts = {};
   (all || []).forEach(i => { counts[i.category] = (counts[i.category] || 0) + 1; });
@@ -183,14 +186,19 @@ PAGES.qr = async function (view) {
     <div class="row" style="gap:8px;margin-bottom:8px">
       <input class="inp" id="qr-q" placeholder="ابحث بالكود أو الاسم أو اللون" value="${esc(q)}" style="flex:1;min-width:160px">
     </div>
-    <div class="row" style="gap:6px;margin-bottom:10px">
+    <div class="row" style="gap:6px;margin-bottom:8px">
       ${cats.map(c => `<button class="btn sm ${cat === c ? '' : 'ghost'}" data-cat="${esc(c)}">${c ? esc(c) + ' (' + intf(counts[c] || 0) + ')' : 'الكل (' + intf((all || []).length) + ')'}</button>`).join('')}
     </div>
+    ${colours.length ? `<div class="row" style="gap:6px;margin-bottom:10px">
+      <button class="btn sm ${col === '' ? '' : 'ghost'}" data-col="">كل الألوان</button>
+      ${colours.map(c => `<button class="btn sm ${col === c ? '' : 'ghost'}" data-col="${esc(c)}">${esc(c)}</button>`).join('')}
+    </div>` : ''}
     <p class="small muted">كل ملصق فيه QR بكود الموديل نفسه — يتقرأ بأي قارئ، ويُستخدم في شاشة تحضير الطلب. ${intf((rows || []).length)} صنف معروض.</p>
-    <div class="labels" id="qr-grid">${(rows || []).map(i => `<div class="label" data-code="${esc(i.code)}">
+    <div class="labels" id="qr-grid">${(rows || []).map((i, ix) => `<div class="label" data-code="${esc(i.code)}">
       <div class="t">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
       <div class="c">${esc(i.code)}</div>
-      <div class="p">${money(i.wholesale_price)}</div></div>`).join('')}</div>
+      <div class="p">${money(i.wholesale_price)}</div>
+      <button class="btn sm ghost no-print" data-print-one="${ix}" style="margin-top:4px;font-size:11px;padding:2px 6px">طباعة الملصق</button></div>`).join('')}</div>
   </div>`;
   const qi = document.getElementById('qr-q');
   qi.oninput = () => {
@@ -198,6 +206,7 @@ PAGES.qr = async function (view) {
     qi._t = setTimeout(() => { S.app._q_qr = qi.value.trim(); route(); }, 400);
   };
   view.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { S.app._cat_qr = b.dataset.cat; route(); });
+  view.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { S.app._col_qr = b.dataset.col; route(); });
   const printOne = list => printDocs(list.map(i => `<div class="pk pk-page" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:255mm;text-align:center">
       <div style="width:95mm;height:95mm">${qrSvg(i.code) || ''}</div>
       <div style="font-size:34pt;font-weight:800;margin-top:8mm;letter-spacing:2px">${esc(i.code)}</div>
@@ -208,6 +217,10 @@ PAGES.qr = async function (view) {
     if (!(rows || []).length) { bad('مفيش أصناف مطابقة'); return; }
     printOne(rows);
   };
+  view.querySelectorAll('[data-print-one]').forEach(b => b.onclick = () => {
+    const it = rows[+b.dataset.printOne];
+    if (it) printOne([it]);
+  });
   document.getElementById('go-sheet').onclick = () => {
     if (!(rows || []).length) { bad('مفيش أصناف مطابقة'); return; }
     const per = 24, pages = Math.ceil(rows.length / per);
