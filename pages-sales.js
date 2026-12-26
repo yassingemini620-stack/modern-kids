@@ -105,9 +105,9 @@ PAGES.dashboard = async function (view) {
 /* ---------------- invoices list ---------------- */
 async function invoiceListPage(view, kind) {
   const q = S.app['_q_' + kind] || '';
-  let path = `v_invoice_list?select=*&kind=eq.${kind}&order=created_at.desc&limit=${LIST_LIMIT}`;
+  let path = `v_invoice_list?select=*&kind=eq.${kind}&order=created_at.desc`;
   if (q) path += `&or=(number.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,customer_phone.ilike.*${enc(q)}*)`;
-  const rows = await sel(path);
+  const rows = q ? await sel(path + '&limit=50') : await selAll(path);
   const title = kind === 'return' ? 'المرتجعات' : 'الفواتير';
   const canNew = kind === 'return' ? can('returns.create') : can('invoices.create');
   view.innerHTML = `
@@ -617,12 +617,12 @@ PAGES.payments = (view, id) => (id === 'new' ? paymentForm(view) : paymentsList(
 async function paymentsList(view) {
   const f = S.app._payFilter || 'all';
   const q = S.app._q_pay || '';
-  let path = 'v_payments_list?select=*&order=created_at.desc&limit=' + LIST_LIMIT;
+  let path = 'v_payments_list?select=*&order=created_at.desc';
   if (q) path += `&or=(customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,cheque_no.ilike.*${enc(q)}*)`;
   if (f === 'pending') path += '&status=eq.pending';
   if (f === 'due') path += '&status=eq.pending&due_date=lte.' + addDays(todayISO(), Number(setting('app', {}).due_alert_days || 3));
   if (f === 'collected') path += '&status=eq.collected';
-  const rows = await sel(path);
+  const rows = q ? await sel(path + '&limit=50') : await selAll(path);
   const sum = (rows || []).filter(r => r.status === 'collected').reduce((a, r) => a + Number(r.amount), 0);
   view.innerHTML = `
   <div class="page-title">التحصيلات
