@@ -341,17 +341,37 @@ function readyPill(r) {
 }
 async function ordersList(view) {
   const q = S.app._q_orders || '';
-  let path = 'v_orders_list?select=*&order=complete.desc,total.desc&limit=' + LIST_LIMIT;
+  const tab = S.app._ordTab || 'open';
+  let path = 'v_orders_list?select=*&order=complete.desc,total.desc&limit=2000';
   if (q) {
     let ors = `customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,status.ilike.*${enc(q)}*`;
     if (/^[0-9]+$/.test(q)) ors += `,order_no.eq.${enc(q)}`;
     path += '&or=(' + ors + ')';
   }
-  const rows = await sel(path);
+  const allRows = await sel(path);
+  const isDone = r => String(r.status || '') === 'تم التسليم';
+  const isPartial = r => !isDone(r) && r.has_lines && !r.complete && Number(r.ready_pct || 0) > 0;
+  const isComplete = r => !isDone(r) && !!r.complete;
+  const counts = {
+    open: (allRows || []).filter(r => !isDone(r)).length,
+    partial: (allRows || []).filter(isPartial).length,
+    complete: (allRows || []).filter(isComplete).length,
+    done: (allRows || []).filter(isDone).length,
+    all: (allRows || []).length
+  };
+  const rows = (allRows || []).filter(r => tab === 'all' ? true
+    : tab === 'done' ? isDone(r)
+      : tab === 'partial' ? isPartial(r)
+        : tab === 'complete' ? isComplete(r)
+          : !isDone(r));
   const totalRem = (rows || []).reduce((a, r) => a + Number(r.remaining || 0), 0);
   view.innerHTML = `
   <div class="page-title">الطلبات
     <div class="sp">${can('orders.create') ? '<a class="btn" href="#/orders/new">+ طلب</a>' : ''}</div>
+  </div>
+  <div class="row no-print" style="margin-bottom:8px;gap:6px">
+    ${[['open', 'قيد الانتظار', counts.open], ['partial', 'جزئي', counts.partial], ['complete', 'مكتمل', counts.complete], ['done', 'تم التسليم', counts.done], ['all', 'الكل', counts.all]]
+      .map(([k, lbl, n]) => `<button class="btn sm ${tab === k ? '' : 'ghost'}" data-tab="${k}">${lbl} (${intf(n)})</button>`).join('')}
   </div>
   <div class="row no-print" style="margin-bottom:8px">
     <button class="btn sm" id="pr-ord">طباعة الطلبات</button>
@@ -371,6 +391,7 @@ async function ordersList(view) {
   </table></div></div></div>
   <div class="tiny muted">إجمالي المتبقي على الطلبات: <b>${money(totalRem)}</b></div>`;
   bindTA(Object.assign({}, TA.orders));
+  view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.app._ordTab = b.dataset.tab; route(); });
   const oi = document.getElementById('ord-imp');
   if (oi) oi.onclick = () => ordersImportStart();
   const oe = document.getElementById('ord-exp');
