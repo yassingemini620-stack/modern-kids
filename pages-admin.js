@@ -55,7 +55,7 @@ async function customersPage(view) {
         <td class="n hide-sm">${money(r.collected)}</td><td class="n"><b>${money(r.balance)}</b></td>`
       : `<td class="tiny num-ltr">${esc(r.phone || '—')}</td><td class="n hide-sm">${money(r.sales_total)}</td>
         <td class="n hide-sm">${money(r.collected_total)}</td>`}
-      <td>${can('customers.edit') ? `<button class="btn sm ghost" data-edit="${r.id}" title="تعديل">✏️</button>` : ''}</td>
+      <td>${can('customers.edit') && r.id ? `<button class="btn sm ghost" data-edit="${r.id}" title="تعديل">✏️</button>` : ''}</td>
     </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا عملاء في الفترة دي</div></td></tr>'}
   </table></div></div></div>
   <div class="tiny muted">${intf((shown || []).length)} عميل${per ? ' عليهم حركة في الفترة' : ''}</div>
