@@ -7,10 +7,10 @@ async function customerView(view, id) {
   const c = (await sel('v_customer_balances', 'select=*&id=eq.' + enc(id)))[0];
   if (!c) { view.innerHTML = '<div class="empty">العميل غير موجود</div>'; return; }
   const [invs, pays, ords, preps] = await Promise.all([
-    sel('v_invoice_list', 'select=*&customer_id=eq.' + enc(id) + '&order=invoice_date.asc&limit=1000').catch(() => []),
-    sel('v_payments_list', 'select=*&customer_id=eq.' + enc(id) + '&order=pay_date.asc&limit=1000').catch(() => []),
-    sel('v_orders_list', 'select=*&customer_id=eq.' + enc(id) + '&order=order_date.asc&limit=500').catch(() => []),
-    sel('v_prep_list', 'select=*&customer_id=eq.' + enc(id) + '&order=at.desc&limit=200').catch(() => [])
+    selAll('v_invoice_list?select=*&customer_id=eq.' + enc(id) + '&order=invoice_date.asc').catch(() => []),
+    selAll('v_payments_list?select=*&customer_id=eq.' + enc(id) + '&order=pay_date.asc').catch(() => []),
+    selAll('v_orders_list?select=*&customer_id=eq.' + enc(id) + '&order=order_date.asc').catch(() => []),
+    selAll('v_prep_list?select=*&customer_id=eq.' + enc(id) + '&order=at.desc').catch(() => [])
   ]);
 
   /* ---------- one chronological history ---------- */
