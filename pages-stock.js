@@ -21,7 +21,7 @@ PAGES.items = async function (view) {
   ${taHTML('ta-item', 'ta-item-res', 'ابحث بكود الصنف أو اسمه أو اللون', q)}
   ${counts ? `<div class="tiny muted" style="margin-bottom:6px">معروض ${intf(rows.length)} من ${intf(cat ? counts[cat] || 0 : counts.all)} صنف</div>` : ''}
   ${rows.length ? `<div id="item-list"><div class="card only-desktop" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>الكود</th><th>الصنف</th><th class="hide-sm">اللون</th><th>المخزون</th>${showCost ? '<th class="hide-sm">التكلفة</th>' : ''}<th>سعر الجملة</th><th></th></tr>
+    <tr><th>الكود</th><th>الصنف</th><th class="hide-sm">اللون</th><th class="n">المخزون</th>${showCost ? '<th class="n hide-sm">التكلفة</th>' : ''}<th class="n">سعر الجملة</th><th></th></tr>
     ${rows.map(i => `<tr>
       <td class="tiny mono"><b>${esc(i.code)}</b>${i.base_code ? `<div class="tiny muted">${esc(i.base_code)}</div>` : ''}</td>
       <td>${esc(i.name)}<div class="tiny muted">${esc(i.category || '')}${i.colour ? ' — ' + esc(i.colour) : ''}</div></td>
@@ -226,7 +226,7 @@ async function inventoryList(view) {
     ${Object.entries(labels).map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
   </div>
   <div id="mv-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>التاريخ</th><th>الصنف</th><th>الحركة</th><th class="n">الكمية</th><th>ملاحظات</th></tr>
+    <tr><th>التاريخ</th><th>الصنف</th><th class="n">الحركة</th><th class="n">الكمية</th><th>ملاحظات</th></tr>
     ${(rows || []).map(r => `<tr>
       <td class="tiny">${fmtDate(r.moved_at)}</td>
       <td>${esc(r.item_name || '—')}<div class="tiny muted">${esc(r.item_code || '')} ${esc(r.colour || '')}</div></td>
@@ -262,7 +262,7 @@ async function stockVoucher(view) {
     </div>
     ${customerPickerHTML('vck', 'الجهة / العميل')}
     <div class="tbl-wrap"><table class="lines" id="vl"><thead>
-      <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%">الكمية</th><th style="width:14%">التقسيم</th><th style="width:34px"></th></tr>
+      <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%" class="n">الكمية</th><th style="width:14%">التقسيم</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
     <button class="btn ghost sm" id="v-add" style="margin-top:8px">+ سطر</button>
     <button class="btn wide" id="v-save" style="margin-top:12px">حفظ وطباعة الإذن</button>
@@ -594,7 +594,7 @@ async function ordersImportPreview(res, fileName) {
     </div>
     ${flagged.length ? `<div class="small" style="margin-top:8px">الصفوف دي هتتستورد برضه، بس متعالَم عليها:</div>
     <div class="tbl-wrap" style="max-height:220px;overflow:auto"><table class="tbl">
-      <tr><th>سطر</th><th>رقم</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>المشكلة</th></tr>${shown}</table></div>
+      <tr><th>سطر</th><th>رقم</th><th>العميل</th><th>التاريخ</th><th class="n">الإجمالي</th><th>المشكلة</th></tr>${shown}</table></div>
     ${flagged.length > 12 ? `<div class="tiny muted">و${intf(flagged.length - 12)} صف كمان بنفس الحالة</div>` : ''}` : ''}
     <div class="foot"><button class="btn ghost" id="i-cancel">إلغاء</button>
       <button class="btn" id="i-go">استيراد ${intf(fresh.length)} طلب</button></div>`, {
@@ -711,7 +711,7 @@ async function orderForm(view, order) {
       <div class="field"><label>التاريخ</label><input type="text" class="inp" id="o-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(order ? order.order_date : todayISO())}"></div>
     </div>
     <div class="field"><label>العنوان</label><input class="inp" id="o-addr" value="${esc(order ? order.address || '' : '')}"></div>
-    <div class="tbl-wrap"><table class="lines" id="ol"><thead><tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%">الكمية</th><th style="width:16%">السعر</th><th style="width:34px"></th></tr></thead><tbody></tbody></table></div>
+    <div class="tbl-wrap"><table class="lines" id="ol"><thead><tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%" class="n">الكمية</th><th style="width:16%" class="n">السعر</th><th style="width:34px"></th></tr></thead><tbody></tbody></table></div>
     <button class="btn ghost sm" id="o-add" style="margin-top:8px">+ سطر</button>
     <div class="totbox">
       <div class="r"><span>الإجمالي</span><b id="o-tot">0.00</b></div>
