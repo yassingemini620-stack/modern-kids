@@ -10,6 +10,7 @@ PAGES.items = async function (view) {
   view.innerHTML = `
   <div class="page-title">الأصناف
     <div class="sp">
+      <button class="btn ghost" id="items-exp">تصدير إكسل</button>
       ${can('items.create') ? '<button class="btn" id="add">+ صنف</button>' : ''}
       ${can('inventory.move') ? '<button class="btn ghost" id="voucher">إذن صرف</button>' : ''}
     </div>
@@ -73,6 +74,8 @@ PAGES.items = async function (view) {
   if (addBtn) addBtn.onclick = () => itemForm(null);
   const vb = document.getElementById('voucher');
   if (vb) vb.onclick = () => location.hash = '#/inventory/new';
+  const ie = document.getElementById('items-exp');
+  if (ie) ie.onclick = itemsStockExport;
   view.querySelectorAll('[data-edit]').forEach(b => b.onclick = async () => {
     const r = await sel('items', 'select=*&id=eq.' + enc(b.dataset.edit));
     itemForm(r[0]);
@@ -82,6 +85,26 @@ PAGES.items = async function (view) {
     moveForm(r[0]);
   });
 };
+
+/* items that carry a balance, with the stock split by division, as a real .xlsx */
+async function itemsStockExport() {
+  try {
+    const rows = await selAll('v_item_stock?select=*&order=code.asc');
+    const withBal = (rows || []).filter(r =>
+      Number(r.stock_qty || 0) !== 0 || Number(r.qty_defect || 0) !== 0 || Number(r.qty_broken || 0) !== 0);
+    const aoa = withBal.map(r => {
+      const nm = String(r.name || '');
+      const sl = nm.lastIndexOf('/');
+      const colour = r.colour || (sl >= 0 ? nm.slice(sl + 1).trim() : '');
+      const defect = Number(r.qty_defect || 0);
+      const broken = Number(r.qty_broken || 0);
+      const total = Number(r.stock_qty || 0);
+      return [String(r.code || ''), nm, colour, total - defect - broken, defect, broken, total];
+    });
+    xlSave('ارصدة-الاصناف', 'الأصناف', ['الكود', 'الصنف', 'اللون', 'سري', 'ديفو', 'كسر', 'الإجمالي'], aoa, [16, 52, 20, 10, 10, 10, 12]);
+    ok('تم تصدير ' + intf(aoa.length) + ' صنف له رصيد');
+  } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
+}
 
 function itemForm(item) {
   const it = item || {};
