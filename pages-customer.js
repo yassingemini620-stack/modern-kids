@@ -128,6 +128,21 @@ async function customerView(view, id) {
         '<tr><td colspan="6"><div class="empty">لا حركة على هذا العميل بعد</div></td></tr>'}
       </tbody>
     </table></div>
+    <div class="hist-cards">
+      ${rows.map(r => `<div class="hist-card">
+        <div class="hc-top">
+          <span class="hc-date">${r.d ? fmtDate(r.d) : '—'}</span>
+          ${r.link ? `<a class="hc-lbl" href="${r.link}">${esc(r.lbl)}</a>` : `<b class="hc-lbl">${esc(r.lbl)}</b>`}
+        </div>
+        <div class="hc-sub">${esc(typeLabel(r.k))}${r.sub ? ' — ' + esc(r.sub) : ''}</div>
+        <div class="hc-money">
+          ${r.dr ? `<div><span>مدين</span><b>${money(r.dr)}</b></div>` : ''}
+          ${r.cr ? `<div><span>دائن</span><b>${money(r.cr)}</b></div>` : ''}
+          <div><span>الرصيد</span><b>${money(r.bal)}</b></div>
+        </div>
+        ${r.st ? `<div class="hc-st">${stPill(r)}</div>` : ''}
+      </div>`).join('') || '<div class="empty">لا حركة على هذا العميل بعد</div>'}
+    </div>
     <div class="tiny muted" style="margin-top:8px">${intf(rows.length)} حركة معروضة — الرصيد الحالي
       <b>${money(Math.abs(bal))}</b> ${dir.l}</div>
   </div>
