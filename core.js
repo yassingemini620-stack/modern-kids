@@ -166,6 +166,58 @@ async function selAll(path, pageSize) {
   }
   return out;
 }
+/* ---------- excel export ---------- */
+function xlCell(v) {
+  const t = String(v == null ? '' : v).replace(/[\u200e\u200f]/g, '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t) || /^-?\d+(\.\d+)?$/.test(t)) return Number(t.replace(/,/g, ''));
+  return t;
+}
+function xlSave(fileBase, sheetName, headers, rows, widths) {
+  const aoa = [headers].concat(rows);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  if (widths) ws['!cols'] = widths.map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName || 'ورقة1');
+  XLSX.writeFile(wb, fileBase + '-' + todayISO() + '.xlsx');
+}
+function xlFromTable(tbl) {
+  const aoa = [...tbl.querySelectorAll('tr')].map(tr => [...tr.children].map(td => xlCell(td.innerText)));
+  return aoa.filter(r => r.length && r.some(c => c !== ''));
+}
+/* a small «تصدير إكسل» on every card that shows a table: exports exactly what is on screen */
+function attachTableExports() {
+  const view = document.getElementById('view');
+  if (!view) return;
+  const page = (S.route && S.route.page) || '';
+  if (page === 'items') return;              /* the items page has its own balances export */
+  view.querySelectorAll('.card').forEach(card => {
+    if (card.dataset.expBound) return;
+    const tbl = card.querySelector('table.tbl, table.lines');
+    if (!tbl || tbl.querySelectorAll('tr').length < 2) return;
+    card.dataset.expBound = '1';
+    const bar = document.createElement('div');
+    bar.className = 'row no-print exp-bar';
+    const b = document.createElement('button');
+    b.className = 'btn sm ghost exp-tbl';
+    b.textContent = 'تصدير إكسل';
+    bar.appendChild(b);
+    const anchor = tbl.closest('.tbl-wrap') || tbl;
+    anchor.parentNode.insertBefore(bar, anchor);
+    b.onclick = () => {
+      try {
+        const aoa = xlFromTable(tbl);
+        if (aoa.length < 2) { bad('مفيش صفوف للتصدير'); return; }
+        const head = aoa.shift();
+        const t = (card.querySelector('h3') || {}).innerText || page;
+        const name = String(t).trim().slice(0, 30) || 'تقرير';
+        xlSave(name, name.slice(0, 28), head, aoa, head.map(h => Math.min(46, Math.max(12, String(h).length + 8))));
+        ok('تم تصدير ' + intf(aoa.length) + ' صف');
+      } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
+    };
+  });
+}
+
 function searchInput(id, ph, val) {
   return `<div class="search"><input class="inp" id="${id}" placeholder="${ph}" value="${esc(val || '')}" autocomplete="off"></div>`;
 }
@@ -465,7 +517,9 @@ function route() {
     return;
   }
   view.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> لحظة…</div></div>';
-  Promise.resolve(fn(view, S.route.id)).catch(e => { err(e); view.innerHTML = '<div class="empty">حصل خطأ في التحميل</div>'; });
+  Promise.resolve(fn(view, S.route.id))
+    .then(() => { try { attachTableExports(); } catch (e) {} })
+    .catch(e => { err(e); view.innerHTML = '<div class="empty">حصل خطأ في التحميل</div>'; });
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
