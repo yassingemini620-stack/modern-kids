@@ -21,9 +21,8 @@ function monthISO(v, end) {
 async function customersPage(view) {
   const q = S.app._q_cust || '';
   const per = S.app._custPeriod || null;
-  const rows = per ? await rpc('api_customers_period', { p_from: per.from, p_to: per.to }) : await customersList(q);
-  const shown = per ? (rows || []).filter(r => Number(r.sales) || Number(r.returns) || Number(r.collected) || (S.app._custAll && Number(r.balance))) : (rows || []);
-  const debt = (shown || []).reduce((a, r) => a + Math.max(0, Number(r.balance || 0)), 0);
+
+  /* the page paints at once - the list fills in as soon as the rows arrive */
   view.innerHTML = `
   <div class="page-title">العملاء
     <div class="sp">${can('customers.create') ? '<button class="btn" id="add">+ عميل</button>' : ''}</div>
@@ -44,22 +43,9 @@ async function customersPage(view) {
     <div class="tiny muted" style="margin-top:6px">${per ? 'الفترة: <b>' + fmtDate(per.from) + ' — ' + fmtDate(per.to) + '</b> — الأرقام دي خاصة بالفترة، والرصيد محسوب حتى آخر يوم فيها.' : 'من غير فترة: الأرقام كلها من أول يوم.'}</div>
   </div>
   ${taHTML('ta-cust', 'ta-cust-res', 'ابحث بالاسم أو المحل أو التليفون - النتائج تظهر وأنت بتكتب', q)}
-  <div id="cust-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    ${per ? `<tr><th>العميل</th><th class="hide-sm">مبيعات الفترة</th><th class="hide-sm">مرتجع</th><th class="hide-sm">محصّل</th><th>الرصيد</th><th></th></tr>`
-      : `<tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th></th></tr>`}
-    ${(shown || []).map(r => `<tr>
-      <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
-        <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div>
-        ${r.period_purchases ? `<div class="tiny muted" style="white-space:nowrap">مشتريات الفترة ${money(r.period_purchases)}</div>` : ''}</td>
-      ${per ? `<td class="n hide-sm">${money(r.sales)}</td><td class="n hide-sm">${money(r.returns)}</td>
-        <td class="n hide-sm">${money(r.collected)}</td><td class="n"><b>${money(r.balance)}</b></td>`
-      : `<td class="tiny num-ltr">${esc(r.phone || '—')}</td><td class="n hide-sm">${money(r.sales_total)}</td>
-        <td class="n hide-sm">${money(r.collected_total)}</td>`}
-      <td>${can('customers.edit') && r.id ? `<button class="btn sm ghost" data-edit="${r.id}" title="تعديل">✏️</button>` : ''}</td>
-    </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا عملاء في الفترة دي</div></td></tr>'}
-  </table></div></div></div>
-  <div class="tiny muted">${intf((shown || []).length)} عميل${per ? ' عليهم حركة في الفترة' : ''}</div>
-  <div class="tiny muted" style="margin-top:4px">«مشتريات الفترة» رقم من ملفه القديم (إجمالي مشتريات خلال فترة)، مش مديونية ومش داخل في الرصيد.</div>`;
+  <div id="cust-list"><div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز قايمة العملاء…</div></div></div>
+  <div id="cust-foot"></div>`;
+
   bindTA(Object.assign({}, TA.customers));
   const add = document.getElementById('add');
   if (add) add.onclick = () => customerForm(null);
@@ -85,6 +71,37 @@ async function customersPage(view) {
   if (cc) cc.onclick = () => { S.app._custPeriod = null; route(); };
   const ca = document.getElementById('cp-all');
   if (ca) ca.onclick = () => { S.app._custAll = !S.app._custAll; route(); };
+
+  let rows = [];
+  try {
+    rows = per ? await rpc('api_customers_period', { p_from: per.from, p_to: per.to }) : await customersList(q);
+  } catch (e) { err(e); }
+  const shown = per ? (rows || []).filter(r => Number(r.sales) || Number(r.returns) || Number(r.collected) || (S.app._custAll && Number(r.balance))) : (rows || []);
+
+  const list = document.getElementById('cust-list');
+  if (!list) return;                       /* the page changed while we were loading */
+  list.innerHTML = `<div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    ${per ? `<tr><th>العميل</th><th class="hide-sm">مبيعات الفترة</th><th class="hide-sm">مرتجع</th><th class="hide-sm">محصّل</th><th>الرصيد</th><th></th></tr>`
+      : `<tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th>الرصيد</th><th></th></tr>`}
+    ${(shown || []).map(r => `<tr>
+      <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
+        <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div>
+        ${r.period_purchases ? `<div class="tiny muted" style="white-space:nowrap">مشتريات الفترة ${money(r.period_purchases)}</div>` : ''}</td>
+      ${per ? `<td class="n hide-sm">${money(r.sales)}</td><td class="n hide-sm">${money(r.returns)}</td>
+        <td class="n hide-sm">${money(r.collected)}</td>`
+      : `<td class="tiny num-ltr">${esc(r.phone || '—')}</td><td class="n hide-sm">${money(r.sales_total)}</td>
+        <td class="n hide-sm">${money(r.collected_total)}</td>`}
+      <td class="n"><b>${money(r.balance)}</b></td>
+      <td>${can('customers.edit') && r.id ? `<button class="btn sm ghost" data-edit="${r.id}" title="تعديل">✏️</button>` : ''}</td>
+    </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا عملاء في الفترة دي</div></td></tr>'}
+  </table></div></div>`;
+
+  const foot = document.getElementById('cust-foot');
+  if (foot) foot.innerHTML = `
+    <div class="tiny muted">${intf((shown || []).length)} عميل${per ? ' عليهم حركة في الفترة' : ''}</div>
+    <div class="tiny muted" style="margin-top:4px">«مشتريات الفترة» رقم من ملفه القديم (إجمالي مشتريات خلال فترة)، مش مديونية ومش داخل في الرصيد.</div>
+    ${per ? '' : '<div class="tiny muted" style="margin-top:4px">الرصيد = الرصيد الافتتاحي + الفواتير − المرتجعات − التحصيل. المبيعات والمحصّل بيحسبوا الفواتير والدفعات المسجّلة في النظام؛ تاريخ المبيعات القديم اللي اترحّل مش فواتير فمش بيزودهم.</div>'}`;
+
   view.querySelectorAll('[data-edit]').forEach(b => b.onclick = e => {
     e.preventDefault(); e.stopPropagation();
     const row = (rows || []).find(x => x.id === b.dataset.edit);
