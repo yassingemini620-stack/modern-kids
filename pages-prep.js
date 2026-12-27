@@ -22,7 +22,7 @@ PAGES.prepare = async function (view) {
   <div class="card">
     <h3>الكميات المحجوزة</h3>
     <div class="tbl-wrap"><table class="lines" id="pl"><thead>
-      <tr><th>الكود</th><th>الصنف</th><th style="width:14%">الكمية</th><th style="width:22%">المتاح</th><th style="width:34px"></th></tr>
+      <tr><th>الكود</th><th>الصنف</th><th style="width:14%" class="n">الكمية</th><th style="width:22%" class="n">المتاح</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
     <div class="grid g2" style="margin-top:10px">
       ${customerPickerHTML('prck', 'العميل')}
@@ -139,7 +139,7 @@ PAGES.prepare = async function (view) {
     if (!box) return;
     const preps = await rpc('api_prepare_list', { p_q: S.app._q_prep || null });
     box.innerHTML = (preps || []).length ? `<div class="tbl-wrap"><table class="tbl">
-      <tr><th>العميل</th><th>الأصناف</th><th>القطع</th><th>الوقت</th><th></th></tr>
+      <tr><th>العميل</th><th class="n">الأصناف</th><th class="n">القطع</th><th>الوقت</th><th></th></tr>
       ${preps.map(p => `<tr><td>${esc(p.customer_name || p.note || '—')}</td><td class="tiny">${esc(p.codes || '')}</td>
         <td class="n">${nf(p.qty, 0)}</td><td class="tiny">${fmtDate(p.at)}</td>
         <td><button class="btn sm ghost" data-rel="${p.ref_id}">فك الحجز</button></td></tr>`).join('')}
