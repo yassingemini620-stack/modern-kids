@@ -285,3 +285,7 @@ table.tbl.line-tbl th,table.tbl.line-tbl td{padding:8px 6px}
   .cust-card .cc-grid>div{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
   .cust-card .cc-grid>div>span{color:#6b7785;font-size:11.5px}
 }
+
+/* excel export bar inside cards */
+.exp-bar{margin:8px 10px 0;justify-content:flex-start;gap:6px}
+.exp-tbl{font-size:12px}
