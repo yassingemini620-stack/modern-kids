@@ -180,8 +180,8 @@ async function invoiceEditor(view, kind) {
   <div class="card">
     <h3>الأصناف</h3>
     <div class="tbl-wrap"><table class="lines" id="lines">
-      <thead><tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%">الكمية</th>
-        <th style="width:14%">السعر</th><th style="width:16%">القيمة</th><th style="width:34px"></th></tr></thead>
+      <thead><tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%" class="n">الكمية</th>
+        <th style="width:14%" class="n">السعر</th><th style="width:16%" class="n">القيمة</th><th style="width:34px"></th></tr></thead>
       <tbody></tbody>
     </table></div>
     <button class="btn ghost sm" id="add-line" style="margin-top:8px">+ سطر جديد</button>
