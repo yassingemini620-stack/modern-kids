@@ -226,7 +226,7 @@ async function inventoryList(view) {
     ${Object.entries(labels).map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
   </div>
   <div id="mv-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>التاريخ</th><th>الصنف</th><th>الحركة</th><th>الكمية</th><th>ملاحظات</th></tr>
+    <tr><th>التاريخ</th><th>الصنف</th><th>الحركة</th><th class="n">الكمية</th><th>ملاحظات</th></tr>
     ${(rows || []).map(r => `<tr>
       <td class="tiny">${fmtDate(r.moved_at)}</td>
       <td>${esc(r.item_name || '—')}<div class="tiny muted">${esc(r.item_code || '')} ${esc(r.colour || '')}</div></td>
@@ -391,7 +391,7 @@ async function ordersList(view) {
   </div>
   ${taHTML('ta-ord', 'ta-ord-res', 'ابحث برقم الطلب أو اسم العميل أو التليفون', q)}
   <div id="ord-list"><div class="card ord-table" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>رقم</th><th>العميل</th><th>الإجمالي</th><th>العربون</th><th>المتبقي</th><th>الجاهزية</th><th>الحالة</th><th>التاريخ</th></tr>
+    <tr><th>رقم</th><th>العميل</th><th class="n">الإجمالي</th><th class="n">العربون</th><th class="n">المتبقي</th><th>الجاهزية</th><th>الحالة</th><th>التاريخ</th></tr>
     ${(rows || []).map(r => `<tr>
       <td><a href="#/orders/${r.id}"><b>${esc(r.order_no || '—')}</b></a></td>
       <td>${esc(r.customer_name || '')}<div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.phone || '')}</div></td>
@@ -659,14 +659,17 @@ async function orderView(view, id) {
       <div class="r"><span>المتبقي</span><b>${money(r.remaining)}</b></div>
     </div>
   </div>
-  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>الصنف</th><th>المطلوب</th><th>المخزون</th><th>الناقص</th><th>الجاهزية</th></tr>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl line-tbl">
+    <thead><tr><th style="width:78px">الكود</th><th>الصنف</th><th class="n" style="width:64px">المطلوب</th><th class="n" style="width:64px">المخزون</th><th class="n" style="width:58px">الناقص</th><th style="width:74px">الجاهزية</th></tr></thead>
+    <tbody>
     ${lines.length ? lines.map(l => `<tr>
-      <td>${esc(l.item_desc || l.item_code || '')}</td>
+      <td class="tiny mono"><b>${esc(l.item_code || '')}</b></td>
+      <td>${esc(l.item_desc || '')}</td>
       <td class="n">${nf(l.qty, 0)}</td><td class="n">${nf(l.in_stock, 0)}</td>
       <td class="n">${l.missing > 0 ? '<b style="color:var(--bad)">' + nf(l.missing, 0) + '</b>' : '—'}</td>
       <td>${l.ready ? '<span class="pill g">جاهز</span>' : '<span class="pill r">ناقص</span>'}</td></tr>`).join('')
-        : '<tr><td colspan="5"><div class="empty">الطلب مسجّل بإجمالي فقط بدون أصناف</div></td></tr>'}
+        : '<tr><td colspan="6"><div class="empty">الطلب مسجّل بإجمالي فقط بدون أصناف</div></td></tr>'}
+    </tbody>
   </table></div></div>
   <div class="card"><div class="row">
     ${inv ? `<a class="btn g sm" href="#/invoices/${inv.id}">فاتورة ${esc(inv.number)} — تم التسليم</a>`
