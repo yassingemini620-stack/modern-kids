@@ -223,7 +223,8 @@ function attachTableExports() {
         if (aoa.length < 2) { bad('مفيش صفوف للتصدير'); return; }
         const head = aoa.shift();
         const t = ((card.querySelector('h3') || {}).innerText || '').trim();
-        const name = (t || PAGE_AR[page] || 'تقرير').slice(0, 30);
+        const rep = { sales: 'مقارنة المبيعات', balances: 'أرصدة العملاء', stock: 'المخزون', profit: 'الأرباح' };
+        const name = (t || (page === 'reports' && rep[(S.route || {}).id]) || PAGE_AR[page] || 'تقرير').slice(0, 30);
         xlSave(name, name.slice(0, 28), head, aoa, head.map(h => Math.min(46, Math.max(12, String(h).length + 8))));
         ok('تم تصدير ' + intf(aoa.length) + ' صف');
       } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
