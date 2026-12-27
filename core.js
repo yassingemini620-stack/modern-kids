@@ -167,9 +167,16 @@ async function selAll(path, pageSize) {
   return out;
 }
 /* ---------- excel export ---------- */
+const PAGE_AR = { items: 'الأصناف', customers: 'العملاء', invoices: 'الفواتير', payments: 'التحصيلات',
+  returns: 'المرتجعات', inventory: 'المخزن', reports: 'التقارير', orders: 'الطلبات',
+  sales: 'المبيعات', prep: 'التحضير', dashboard: 'الرئيسية', staff: 'الموظفين' };
+
 function xlCell(v) {
   const t = String(v == null ? '' : v).replace(/[\u200e\u200f]/g, '').replace(/\s+/g, ' ').trim();
   if (!t) return '';
+  if (/^0\d+$/.test(t)) return t;                       /* 01028293000 keeps its zero */
+  if (t.length >= 12 && /^\d+$/.test(t)) return t;      /* long digit strings stay text */
+  if (/\//.test(t)) return t;                           /* codes like 1631/1 stay text */
   if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t) || /^-?\d+(\.\d+)?$/.test(t)) return Number(t.replace(/,/g, ''));
   return t;
 }
@@ -181,9 +188,15 @@ function xlSave(fileBase, sheetName, headers, rows, widths) {
   XLSX.utils.book_append_sheet(wb, ws, sheetName || 'ورقة1');
   XLSX.writeFile(wb, fileBase + '-' + todayISO() + '.xlsx');
 }
+/* read a rendered table: buttons and inputs are not data, empty columns are dropped */
 function xlFromTable(tbl) {
-  const aoa = [...tbl.querySelectorAll('tr')].map(tr => [...tr.children].map(td => xlCell(td.innerText)));
-  return aoa.filter(r => r.length && r.some(c => c !== ''));
+  const rows = [...tbl.querySelectorAll('tr')].map(tr =>
+    [...tr.children].map(td => (td.querySelector('button, input, select') ? '' : xlCell(td.innerText))));
+  const keep = [];
+  const width = Math.max(0, ...rows.map(r => r.length));
+  for (let c = 0; c < width; c++) if (rows.some(r => r[c] !== '' && r[c] !== undefined)) keep.push(c);
+  return rows.map(r => keep.map(c => (r[c] === undefined ? '' : r[c])))
+    .filter(r => r.some(c => c !== ''));
 }
 /* a small «تصدير إكسل» on every card that shows a table: exports exactly what is on screen */
 function attachTableExports() {
@@ -202,20 +215,31 @@ function attachTableExports() {
     b.className = 'btn sm ghost exp-tbl';
     b.textContent = 'تصدير إكسل';
     bar.appendChild(b);
-    const anchor = tbl.closest('.tbl-wrap') || tbl;
-    anchor.parentNode.insertBefore(bar, anchor);
+    const anchorEl = tbl.closest('.tbl-wrap') || tbl;
+    anchorEl.parentNode.insertBefore(bar, anchorEl);
     b.onclick = () => {
       try {
         const aoa = xlFromTable(tbl);
         if (aoa.length < 2) { bad('مفيش صفوف للتصدير'); return; }
         const head = aoa.shift();
-        const t = (card.querySelector('h3') || {}).innerText || page;
-        const name = String(t).trim().slice(0, 30) || 'تقرير';
+        const t = ((card.querySelector('h3') || {}).innerText || '').trim();
+        const name = (t || PAGE_AR[page] || 'تقرير').slice(0, 30);
         xlSave(name, name.slice(0, 28), head, aoa, head.map(h => Math.min(46, Math.max(12, String(h).length + 8))));
         ok('تم تصدير ' + intf(aoa.length) + ' صف');
       } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
     };
   });
+}
+let __expTimer = null;
+function watchExports() {
+  const view = document.getElementById('view');
+  if (!view || !window.MutationObserver) return;
+  if (window.__expObs) window.__expObs.disconnect();
+  window.__expObs = new MutationObserver(() => {
+    clearTimeout(__expTimer);
+    __expTimer = setTimeout(() => { try { attachTableExports(); } catch (e) {} }, 120);
+  });
+  window.__expObs.observe(view, { childList: true, subtree: true });
 }
 
 function searchInput(id, ph, val) {
@@ -518,7 +542,7 @@ function route() {
   }
   view.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> لحظة…</div></div>';
   Promise.resolve(fn(view, S.route.id))
-    .then(() => { try { attachTableExports(); } catch (e) {} })
+    .then(() => { try { attachTableExports(); watchExports(); } catch (e) {} })
     .catch(e => { err(e); view.innerHTML = '<div class="empty">حصل خطأ في التحميل</div>'; });
   window.scrollTo(0, 0);
 }
