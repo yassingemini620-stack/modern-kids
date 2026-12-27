@@ -90,8 +90,7 @@ PAGES.items = async function (view) {
 async function itemsStockExport() {
   try {
     const rows = await selAll('v_item_stock?select=*&order=code.asc');
-    const withBal = (rows || []).filter(r =>
-      Number(r.stock_qty || 0) !== 0 || Number(r.qty_defect || 0) !== 0 || Number(r.qty_broken || 0) !== 0);
+    const withBal = (rows || []);   /* every item, zero balances included */
     const aoa = withBal.map(r => {
       const nm = String(r.name || '');
       const sl = nm.lastIndexOf('/');
@@ -102,7 +101,7 @@ async function itemsStockExport() {
       return [String(r.code || ''), nm, colour, total - defect - broken, defect, broken, total];
     });
     xlSave('ارصدة-الاصناف', 'الأصناف', ['الكود', 'الصنف', 'اللون', 'سري', 'ديفو', 'كسر', 'الإجمالي'], aoa, [16, 52, 20, 10, 10, 10, 12]);
-    ok('تم تصدير ' + intf(aoa.length) + ' صنف له رصيد');
+    ok('تم تصدير ' + intf(aoa.length) + ' صنف');
   } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
 }
 
