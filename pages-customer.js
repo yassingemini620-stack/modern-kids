@@ -114,8 +114,8 @@ async function customerView(view, id) {
       <button class="btn sm" id="pr2">طباعة</button>
     </div>
     <div class="tbl-wrap"><table class="tbl hist">
-      <thead><tr><th style="width:82px">التاريخ</th><th>البيان</th><th style="width:88px">مدين</th>
-        <th style="width:88px">دائن</th><th style="width:92px">الرصيد</th><th style="width:110px">الحالة</th></tr></thead>
+      <thead><tr><th style="width:82px">التاريخ</th><th>البيان</th><th class="n" style="width:88px">مدين</th>
+        <th class="n" style="width:88px">دائن</th><th class="n" style="width:92px">الرصيد</th><th style="width:110px">الحالة</th></tr></thead>
       <tbody>
       ${rows.map(r => `<tr>
         <td class="tiny">${r.d ? fmtDate(r.d) : '—'}</td>
