@@ -342,8 +342,13 @@ function readyPill(r) {
 async function ordersList(view) {
   const q = S.app._q_orders || '';
   const tab = S.app._ordTab || 'open';
-  const sort = S.app._ordSort || 'new';
-  const orderBy = sort === 'old' ? 'order_no.asc' : sort === 'ready' ? 'complete.desc,total.desc' : 'order_no.desc';
+  const skey = S.app._ordKey || 'no';
+  const sdir = S.app._ordDir || 'desc';
+  const orderBy = skey === 'ready'
+    ? (sdir === 'asc' ? 'complete.asc,ready_pct.asc,order_no.asc' : 'complete.desc,ready_pct.desc,order_no.desc')
+    : skey === 'date'
+      ? (sdir === 'asc' ? 'order_date.asc,order_no.asc' : 'order_date.desc,order_no.desc')
+      : (sdir === 'asc' ? 'order_no.asc' : 'order_no.desc');
   let path = 'v_orders_list?select=*&order=' + orderBy;
   if (q) {
     let ors = `customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,status.ilike.*${enc(q)}*`;
@@ -376,11 +381,10 @@ async function ordersList(view) {
       .map(([k, lbl, n]) => `<button class="btn sm ${tab === k ? '' : 'ghost'}" data-tab="${k}">${lbl} (${intf(n)})</button>`).join('')}
   </div>
   <div class="row no-print" style="margin-bottom:8px">
-    <select class="inp" id="ord-sort" style="width:auto;padding:6px 10px;font-size:13px">
-      <option value="new"${sort === 'new' ? ' selected' : ''}>الأحدث أولاً</option>
-      <option value="old"${sort === 'old' ? ' selected' : ''}>الأقدم أولاً</option>
-      <option value="ready"${sort === 'ready' ? ' selected' : ''}>الأقل جاهزية أولاً</option>
-    </select>
+    <span class="tiny muted" style="align-self:center">ترتيب:</span>
+    ${[['no', 'رقم الطلب'], ['ready', 'الجاهزية'], ['date', 'التاريخ']]
+      .map(([k, lbl]) => `<button class="btn sm ${skey === k ? '' : 'ghost'}" data-skey="${k}">${lbl}${skey === k ? (sdir === 'asc' ? ' ↑' : ' ↓') : ''}</button>`).join('')}
+    <button class="btn sm ghost" id="ord-dir" title="اعكس الاتجاه">${sdir === 'asc' ? 'تصاعدي ↑' : 'تنازلي ↓'}</button>
     <button class="btn sm" id="pr-ord">طباعة الطلبات</button>
     ${can('orders.create') ? '<button class="btn sm ghost" id="ord-imp">استيراد من ملف</button>' : ''}
     <button class="btn sm ghost" id="ord-exp">تصدير ملف</button>
@@ -412,8 +416,11 @@ async function ordersList(view) {
   <div class="tiny muted">إجمالي المتبقي على الطلبات: <b>${money(totalRem)}</b></div>`;
   bindTA(Object.assign({}, TA.orders));
   view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.app._ordTab = b.dataset.tab; route(); });
-  const srt = document.getElementById('ord-sort');
-  if (srt) srt.onchange = () => { S.app._ordSort = srt.value; route(); };
+  view.querySelectorAll('[data-skey]').forEach(b => b.onclick = () => {
+    S.app._ordKey = b.dataset.skey; S.app._ordDir = 'desc'; route();
+  });
+  const dirb = document.getElementById('ord-dir');
+  if (dirb) dirb.onclick = () => { S.app._ordDir = (S.app._ordDir || 'desc') === 'desc' ? 'asc' : 'desc'; route(); };
   const oi = document.getElementById('ord-imp');
   if (oi) oi.onclick = () => ordersImportStart();
   const oe = document.getElementById('ord-exp');
