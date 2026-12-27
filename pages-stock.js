@@ -664,8 +664,8 @@ async function orderView(view, id) {
     <tbody>
     ${lines.length ? lines.map(l => `<tr>
       <td class="tiny mono"><b>${esc(l.item_code || '')}</b></td>
-      <td>${esc(l.item_desc || '')}</td>
-      <td class="n">${nf(l.qty, 0)}</td><td class="n">${nf(l.in_stock, 0)}</td>
+      <td>${esc(l.item_desc || '')}${Number(l.delivered) > 0 ? '<div class="tiny muted">اتسلّم ' + nf(l.delivered, 0) + ' من ' + nf(l.qty, 0) + '</div>' : ''}</td>
+      <td class="n">${nf(l.remaining != null ? l.remaining : l.qty, 0)}</td><td class="n">${nf(l.in_stock, 0)}</td>
       <td class="n">${l.missing > 0 ? '<b style="color:var(--bad)">' + nf(l.missing, 0) + '</b>' : '—'}</td>
       <td>${l.ready ? '<span class="pill g">جاهز</span>' : '<span class="pill r">ناقص</span>'}</td></tr>`).join('')
         : '<tr><td colspan="6"><div class="empty">الطلب مسجّل بإجمالي فقط بدون أصناف</div></td></tr>'}
@@ -684,7 +684,7 @@ async function orderView(view, id) {
   const w = document.getElementById('set-wait'), d = document.getElementById('set-done');
   const setStatus = async s => { try { await rpc('api_save_order', { p: { id, customer_id: r.customer_id, customer_name: r.customer_name, shop_name: r.shop_name, phone: r.phone, address: r.address, total: r.total, deposit: r.deposit, remaining: r.remaining, order_date: r.order_date, status: s, lines: lines.map(l => ({ item_id: l.item_id, item_code: l.item_code, item_desc: l.item_desc, qty: l.qty, price: l.price })) } }); ok('تم التحديث'); route(); } catch (e) { err(e); } };
   if (w) w.onclick = () => setStatus('قيد الانتظار');
-  if (d) d.onclick = () => setStatus('تم التسليم');
+  if (d) d.onclick = () => deliverDialog(id, r, lines);
   const ti = document.getElementById('to-inv');
   if (ti) ti.onclick = () => confirmBox('تسجيل فاتورة من الاستمارة', 'هيتعمل فاتورة بأصناف الاستمارة، والمخزن هينقص مرة واحدة بس، والطلب يتحول «تم التسليم». تكمل؟', async () => {
     try { const r2 = await rpc('api_order_to_invoice', { p_order: id }); ok('تم تسجيل فاتورة ' + (r2.number || '') + ' — المخزن نقص مرة واحدة'); location.hash = '#/invoices/' + r2.invoice_id; }
@@ -692,6 +692,45 @@ async function orderView(view, id) {
   }, 'تسجيل');
   const dl = document.getElementById('del');
   if (dl) dl.onclick = () => confirmBox('حذف الطلب', 'متأكد؟', async () => { try { await rpc('api_delete_order', { p_id: id }); ok('تم الحذف'); location.hash = '#/orders'; } catch (e) { err(e); } }, 'حذف');
+}
+
+function deliverDialog(id, r, lines) {
+  const rows = (lines || []).filter(l => Number(l.remaining || 0) > 0);
+  if (!rows.length) { bad('كل أصناف الطلب اتسلّمت بالفعل'); return; }
+  const def = l => Math.max(0, Math.min(Number(l.remaining || 0), Number(l.in_stock || 0)));
+  openModal(`
+    <h3>تسليم الطلب ${esc(r.order_no || '')}</h3>
+    <div class="small muted" style="margin-bottom:8px">الكمية الافتراضية هي المتاح في المخزون لكل صنف. عدّل اللي اتسلّم فعلًا، والسطور اللي مش هتتسلّم خليها صفر — هتفضل في الاوردرات.</div>
+    <div class="tbl-wrap"><table class="tbl line-tbl">
+      <thead><tr><th style="width:74px">الكود</th><th>الصنف</th><th class="n" style="width:62px">المطلوب</th><th class="n" style="width:62px">المخزون</th><th class="n" style="width:82px">المسلّم</th></tr></thead>
+      <tbody>${rows.map(l => `<tr data-line="${l.line_id}">
+        <td class="tiny mono">${esc(l.item_code || '')}</td>
+        <td>${esc(l.item_desc || '')}${l.colour ? '<div class="tiny muted">' + esc(l.colour) + '</div>' : ''}</td>
+        <td class="n">${nf(l.remaining, 0)}</td>
+        <td class="n">${nf(l.in_stock, 0)}</td>
+        <td class="n"><input class="inp dl-q" inputmode="numeric" value="${def(l)}" style="width:72px;text-align:center"></td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    <div class="foot"><button class="btn ghost" id="dl-cancel">إلغاء</button><button class="btn g" id="dl-ok">تأكيد التسليم</button></div>`, {
+    onMount(box) {
+      box.querySelector('#dl-cancel').onclick = closeModal;
+      box.querySelector('#dl-ok').onclick = async () => {
+        const out = [];
+        box.querySelectorAll('tr[data-line]').forEach(tr => {
+          const raw = arDigits(tr.querySelector('.dl-q').value).replace(/[^0-9.]/g, '');
+          const q = Number(raw) || 0;
+          if (q > 0) out.push({ line_id: tr.dataset.line, qty: q });
+        });
+        if (!out.length) { bad('مفيش كميات اتحددت للتسليم'); return; }
+        try {
+          const res = await rpc('api_order_deliver', { p_order: id, p_lines: out });
+          closeModal();
+          ok(res.delivered_all ? 'تم تسليم الطلب بالكامل' : 'تم التسليم — الباقي فضل في الاوردرات');
+          route();
+        } catch (e) { err(e); }
+      };
+    }
+  });
 }
 
 async function orderForm(view, order) {
