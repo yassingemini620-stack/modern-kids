@@ -81,7 +81,7 @@ async function customersPage(view) {
   const list = document.getElementById('cust-list');
   if (!list) return;                       /* the page changed while we were loading */
   list.innerHTML = `<div class="card cust-table" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    ${per ? `<tr><th>العميل</th><th class="n hide-sm">مبيعات الفترة</th><th class="n hide-sm">مرتجع</th><th class="hide-sm">محصّل</th><th class="n">الرصيد</th><th></th></tr>`
+    ${per ? `<tr><th>العميل</th><th class="n hide-sm">مبيعات الفترة</th><th class="n hide-sm">مرتجع</th><th class="n hide-sm">محصّل</th><th class="n">الرصيد</th><th></th></tr>`
       : `<tr><th>العميل</th><th>التليفون</th><th class="n hide-sm">المبيعات</th><th class="n hide-sm">المحصّل</th><th></th></tr>`}
     ${(shown || []).map(r => `<tr>
       <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
