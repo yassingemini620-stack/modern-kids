@@ -188,16 +188,30 @@ function xlSave(fileBase, sheetName, headers, rows, widths) {
   XLSX.utils.book_append_sheet(wb, ws, sheetName || 'ورقة1');
   XLSX.writeFile(wb, fileBase + '-' + todayISO() + '.xlsx');
 }
-/* read a rendered table: buttons and inputs are not data, empty columns are dropped */
+/* read a rendered table: action cells and empty-state rows are not data, empty columns are dropped */
 function xlFromTable(tbl) {
-  const rows = [...tbl.querySelectorAll('tr')].map(tr =>
-    [...tr.children].map(td => (td.querySelector('button, input, select') ? '' : xlCell(td.innerText))));
-  const keep = [];
+  const trs = [...tbl.querySelectorAll('tr')].filter(tr => !tr.querySelector('.empty'));
+  const rows = [], act = [];
+  trs.forEach(tr => {
+    const cells = [...tr.children];
+    rows.push(cells.map((td, i) => {
+      const isAct = !!td.querySelector('button, input, select, a');
+      if (isAct) act[i] = (act[i] || 0) + 1;
+      return isAct && !td.innerText.trim() ? '' : xlCell(td.innerText);
+    }));
+  });
   const width = Math.max(0, ...rows.map(r => r.length));
-  for (let c = 0; c < width; c++) if (rows.some(r => r[c] !== '' && r[c] !== undefined)) keep.push(c);
+  const keep = [];
+  for (let c = 0; c < width; c++) {
+    const bodyVals = rows.slice(1).map(r => r[c]);
+    const allEmpty = bodyVals.every(v => v === '' || v === undefined);
+    const allAction = act[c] && act[c] >= rows.length - 1;
+    if (!allEmpty && !allAction) keep.push(c);
+  }
   return rows.map(r => keep.map(c => (r[c] === undefined ? '' : r[c])))
     .filter(r => r.some(c => c !== ''));
 }
+
 /* a small «تصدير إكسل» on every card that shows a table: exports exactly what is on screen */
 function attachTableExports() {
   const view = document.getElementById('view');
