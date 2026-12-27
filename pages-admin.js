@@ -81,8 +81,8 @@ async function customersPage(view) {
   const list = document.getElementById('cust-list');
   if (!list) return;                       /* the page changed while we were loading */
   list.innerHTML = `<div class="card cust-table" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    ${per ? `<tr><th>العميل</th><th class="hide-sm">مبيعات الفترة</th><th class="hide-sm">مرتجع</th><th class="hide-sm">محصّل</th><th>الرصيد</th><th></th></tr>`
-      : `<tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th></th></tr>`}
+    ${per ? `<tr><th>العميل</th><th class="n hide-sm">مبيعات الفترة</th><th class="n hide-sm">مرتجع</th><th class="hide-sm">محصّل</th><th class="n">الرصيد</th><th></th></tr>`
+      : `<tr><th>العميل</th><th>التليفون</th><th class="n hide-sm">المبيعات</th><th class="n hide-sm">المحصّل</th><th></th></tr>`}
     ${(shown || []).map(r => `<tr>
       <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
         <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div>
@@ -235,7 +235,7 @@ async function reportSales(box, p) {
     </div>
   </div>
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>العميل</th><th>الفترة الحالية</th><th>السابقة</th><th>الفرق</th><th>%</th></tr>
+    <tr><th>العميل</th><th class="n">الفترة الحالية</th><th class="n">السابقة</th><th class="n">الفرق</th><th class="n">%</th></tr>
     ${(d.rows || []).map(r => `<tr>
       <td>${esc(r.name)}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
       <td class="n">${money(r.cur)}</td><td class="n">${money(r.prev)}</td>
@@ -273,7 +273,7 @@ async function reportBalances(box) {
   box.innerHTML = `
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-bal">طباعة الأرصدة</button></div>
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>العميل</th><th>المبيعات</th><th>المرتجع</th><th>المحصّل</th><th>معلّق</th><th>المتبقي</th></tr>
+    <tr><th>العميل</th><th class="n">المبيعات</th><th>المرتجع</th><th class="n">المحصّل</th><th class="n">معلّق</th><th class="n">المتبقي</th></tr>
     ${(rows || []).filter(r => Number(r.balance) !== 0 || Number(r.sales_total) !== 0).map(r => `<tr>
       <td><a href="#/customers/${r.id}">${esc(r.name)}</a><div class="tiny muted">${esc(r.shop_name || '')}</div></td>
       <td class="n">${money(r.sales_total)}</td><td class="n">${money(r.returns_total)}</td>
@@ -304,7 +304,7 @@ async function reportStock(box) {
     <div class="stat g"><div class="lbl">قيمة المخزون بالتكلفة</div><div class="val">${money(val)}</div></div>
   </div></div>
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>الكود</th><th>الصنف</th><th>سري</th><th>ديفو</th><th>كسر</th><th>الإجمالي</th><th>الحد</th></tr>
+    <tr><th>الكود</th><th>الصنف</th><th class="n">سري</th><th class="n">ديفو</th><th class="n">كسر</th><th class="n">الإجمالي</th><th class="n">الحد</th></tr>
     ${(rows || []).map(r => `<tr>
       <td class="tiny mono">${esc(r.code)}</td><td>${esc(r.name)}${r.colour ? '<div class="tiny muted">' + esc(r.colour) + '</div>' : ''}</td>
       <td class="n">${nf(r.qty_good, 0)}</td><td class="n">${nf(r.qty_defect, 0)}</td><td class="n">${nf(r.qty_broken, 0)}</td>
@@ -502,7 +502,7 @@ PAGES.settings = async function (view) {
       ${can('backup.export') ? '<button class="btn ghost" id="bk-dl">تنزيل آخر نسخة (ملف)</button>' : ''}
     </div>
     ${(backups || []).length ? `<div class="tbl-wrap" style="margin-top:12px"><table class="tbl">
-      <tr><th>التاريخ</th><th>النوع</th><th>العملاء</th><th>الفواتير</th><th></th></tr>
+      <tr><th>التاريخ</th><th>النوع</th><th>العملاء</th><th class="n">الفواتير</th><th></th></tr>
       ${backups.slice(0, 8).map(b => `<tr><td class="tiny">${fmtDate(b.created_at)}</td><td class="tiny">${b.kind === 'auto' ? 'تلقائية' : 'يدوية'}</td>
         <td class="n">${intf((b.row_counts || {}).customers || 0)}</td><td class="n">${intf((b.row_counts || {}).invoices || 0)}</td>
         <td><button class="btn sm ghost" data-dl="${b.id}">تنزيل</button></td></tr>`).join('')}
@@ -531,7 +531,7 @@ PAGES.settings = async function (view) {
         <b>${esc(f.name)}</b> <span class="tiny muted">${(f.size / 1024).toFixed(0)} كيلوبايت</span>
         <div class="small">تاريخ النسخة: <b>${j.taken_at ? fmtDate(j.taken_at) : 'غير معروف'}</b></div>
         <div class="tbl-wrap" style="margin-top:8px"><table class="tbl">
-          <tr><th>العميل</th><th>الصنف</th><th>الفاتورة</th><th>الدفعات</th><th>الطلبات</th><th>الحركة</th><th>سجل المبيعات</th></tr>
+          <tr><th>العميل</th><th>الصنف</th><th>الفاتورة</th><th class="n">الدفعات</th><th class="n">الطلبات</th><th class="n">الحركة</th><th class="n">سجل المبيعات</th></tr>
           <tr><td class="n">${intf(n('customers'))}</td><td class="n">${intf(n('items'))}</td><td class="n">${intf(n('invoices'))}</td>
             <td class="n">${intf(n('payments'))}</td><td class="n">${intf(n('orders'))}</td><td class="n">${intf(n('stock_moves'))}</td>
             <td class="n">${intf(n('sales_history'))}</td></tr>
