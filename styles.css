@@ -181,7 +181,7 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
 
 /* customer history: keep numbers and dates on one line, scroll instead of squeezing */
 .tbl.hist td.n, .tbl.hist td.tiny, .tbl.hist th { white-space: nowrap }
-@media (max-width: 560px) { .tbl.hist { min-width: 620px } }
+
 
 /* live search results */
 .ta-box { margin-bottom: 10px }
@@ -249,4 +249,20 @@ table.tbl.line-tbl th,table.tbl.line-tbl td{padding:8px 6px}
   table.tbl.line-tbl{min-width:430px}
   table.tbl.line-tbl th,table.tbl.line-tbl td{padding:7px 4px;font-size:12px}
   table.tbl.line-tbl th:first-child,table.tbl.line-tbl td:first-child{width:66px}
+}
+
+/* customer statement: readable rows at phone widths, no sideways swipe */
+.hist-cards{display:none}
+@media(max-width:560px){
+  table.tbl.hist{display:none!important}
+  .hist-cards{display:block}
+  .hist-card{display:block;background:#fff;border:1px solid var(--line,#e3e8ee);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+  .hist-card .hc-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .hist-card .hc-date{font-size:12px;color:#6b7785;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .hist-card .hc-lbl{font-size:14.5px;font-weight:800;text-decoration:none;color:inherit;overflow-wrap:anywhere}
+  .hist-card .hc-sub{font-size:11.5px;color:#6b7785;margin-top:2px;overflow-wrap:anywhere;line-height:1.35}
+  .hist-card .hc-money{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:8px}
+  .hist-card .hc-money>div{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .hist-card .hc-money>div>span{color:#6b7785;font-size:11.5px}
+  .hist-card .hc-st{margin-top:6px}
 }
