@@ -100,7 +100,7 @@ async function itemsStockExport() {
       const total = Number(r.stock_qty || 0);
       return [String(r.code || ''), nm, colour, total - defect - broken, defect, broken, total];
     });
-    xlSave('ارصدة-الاصناف', 'الأصناف', ['الكود', 'الصنف', 'اللون', 'سري', 'ديفو', 'كسر', 'الإجمالي'], aoa, [16, 52, 20, 10, 10, 10, 12]);
+    xlSave('الأصناف', 'الأصناف', ['الكود', 'الصنف', 'اللون', 'سري', 'ديفو', 'كسر', 'الإجمالي'], aoa, [16, 52, 20, 10, 10, 10, 12]);
     ok('تم تصدير ' + intf(aoa.length) + ' صنف');
   } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
 }
