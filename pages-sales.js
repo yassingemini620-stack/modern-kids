@@ -548,7 +548,7 @@ async function invoiceView(view, id) {
     </div>
     ${inv.status === 'void' ? '<div class="pill r" style="margin-top:10px">ملغاة — ' + esc(inv.void_reason || '') + '</div>' : ''}
   </div>
-  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl line-tbl">
     <tr><th style="width:78px">الكود</th><th>الصنف</th><th class="n" style="width:64px">الكمية</th><th class="n" style="width:88px">السعر</th><th class="n" style="width:96px">القيمة</th></tr>
     ${(lines || []).map(l => `<tr><td class="tiny mono">${esc(l.item_code || '')}</td>
       <td>${esc(l.item_desc || '')}${l.colour ? '<div class="tiny muted">' + esc(l.colour) + '</div>' : ''}</td>
