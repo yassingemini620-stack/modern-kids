@@ -188,28 +188,20 @@ function xlSave(fileBase, sheetName, headers, rows, widths) {
   XLSX.utils.book_append_sheet(wb, ws, sheetName || 'ورقة1');
   XLSX.writeFile(wb, fileBase + '-' + todayISO() + '.xlsx');
 }
-/* read a rendered table: action cells and empty-state rows are not data, empty columns are dropped */
+/* read a rendered table: buttons/inputs are not data, header-less action columns are dropped,
+   empty-state rows are dropped */
 function xlFromTable(tbl) {
   const trs = [...tbl.querySelectorAll('tr')].filter(tr => !tr.querySelector('.empty'));
-  const rows = [], act = [];
-  trs.forEach(tr => {
-    const cells = [...tr.children];
-    rows.push(cells.map((td, i) => {
-      const isAct = !!td.querySelector('button, input, select, a');
-      if (isAct) act[i] = (act[i] || 0) + 1;
-      return isAct && !td.innerText.trim() ? '' : xlCell(td.innerText);
-    }));
-  });
+  const rows = trs.map(tr => [...tr.children].map(td => (td.querySelector('button, input, select') ? '' : xlCell(td.innerText))));
   const width = Math.max(0, ...rows.map(r => r.length));
+  const head = rows[0] || [];
   const keep = [];
   for (let c = 0; c < width; c++) {
-    const bodyVals = rows.slice(1).map(r => r[c]);
-    const allEmpty = bodyVals.every(v => v === '' || v === undefined);
-    const allAction = act[c] && act[c] >= rows.length - 1;
-    if (!allEmpty && !allAction) keep.push(c);
+    if (!String(head[c] == null ? '' : head[c]).trim()) continue;      /* no header = action column */
+    if (rows.slice(1).every(r => r[c] === '' || r[c] === undefined)) continue;
+    keep.push(c);
   }
-  return rows.map(r => keep.map(c => (r[c] === undefined ? '' : r[c])))
-    .filter(r => r.some(c => c !== ''));
+  return rows.map(r => keep.map(c => (r[c] === undefined ? '' : r[c]))).filter(r => r.some(c => c !== ''));
 }
 
 /* a small «تصدير إكسل» on every card that shows a table: exports exactly what is on screen */
