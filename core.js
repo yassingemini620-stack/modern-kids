@@ -152,12 +152,17 @@ async function selAll(path, pageSize) {
   const ps = pageSize || 1000;
   const base = path.replace(/([?&])limit=\d+/g, '$1').replace(/[?&]$/, '');
   const sep = base.includes('?') ? '&' : '?';
+  const at = off => base + sep + 'limit=' + ps + '&offset=' + off;
   let out = [], off = 0;
-  for (let i = 0; i < 40; i++) {
-    const chunk = await sel(base + sep + 'limit=' + ps + '&offset=' + off);
-    out = out.concat(chunk || []);
-    if (!chunk || chunk.length < ps) break;
-    off += ps;
+  for (let i = 0; i < 20; i++) {
+    /* two chunks per round trip - halves the wait on big lists (customers = 1,422) */
+    const pair = await Promise.all([sel(at(off)), sel(at(off + ps))]);
+    const a = pair[0] || [], b = pair[1] || [];
+    out = out.concat(a);
+    if (a.length < ps) break;
+    out = out.concat(b);
+    if (b.length < ps) break;
+    off += ps * 2;
   }
   return out;
 }
@@ -459,7 +464,7 @@ function route() {
       (f ? '<a class="btn" href="#/' + f.id + '">' + f.label + '</a>' : '') + '</div>';
     return;
   }
-  view.innerHTML = '<div class="empty">جارٍ التحميل…</div>';
+  view.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> لحظة…</div></div>';
   Promise.resolve(fn(view, S.route.id)).catch(e => { err(e); view.innerHTML = '<div class="empty">حصل خطأ في التحميل</div>'; });
   window.scrollTo(0, 0);
 }
