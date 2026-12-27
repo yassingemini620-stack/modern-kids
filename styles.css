@@ -246,5 +246,7 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
 /* line tables: values sit under their headers, code column stays readable */
 table.tbl.line-tbl th,table.tbl.line-tbl td{padding:8px 6px}
 @media(max-width:560px){
-  table.tbl.line-tbl{min-width:540px}
+  table.tbl.line-tbl{min-width:430px}
+  table.tbl.line-tbl th,table.tbl.line-tbl td{padding:7px 4px;font-size:12px}
+  table.tbl.line-tbl th:first-child,table.tbl.line-tbl td:first-child{width:66px}
 }
