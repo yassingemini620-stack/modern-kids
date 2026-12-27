@@ -80,27 +80,43 @@ async function customersPage(view) {
 
   const list = document.getElementById('cust-list');
   if (!list) return;                       /* the page changed while we were loading */
-  list.innerHTML = `<div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+  list.innerHTML = `<div class="card cust-table" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     ${per ? `<tr><th>العميل</th><th class="hide-sm">مبيعات الفترة</th><th class="hide-sm">مرتجع</th><th class="hide-sm">محصّل</th><th>الرصيد</th><th></th></tr>`
-      : `<tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th>الرصيد</th><th></th></tr>`}
+      : `<tr><th>العميل</th><th>التليفون</th><th class="hide-sm">المبيعات</th><th class="hide-sm">المحصّل</th><th></th></tr>`}
     ${(shown || []).map(r => `<tr>
       <td><a href="#/customers/${r.id}"><b>${esc(r.name)}</b></a>
         <div class="tiny muted">${esc(r.shop_name || '')} ${esc(r.address || '')}</div>
         ${r.period_purchases ? `<div class="tiny muted" style="white-space:nowrap">مشتريات الفترة ${money(r.period_purchases)}</div>` : ''}</td>
       ${per ? `<td class="n hide-sm">${money(r.sales)}</td><td class="n hide-sm">${money(r.returns)}</td>
-        <td class="n hide-sm">${money(r.collected)}</td>`
+        <td class="n hide-sm">${money(r.collected)}</td><td class="n"><b>${money(r.balance)}</b></td>`
       : `<td class="tiny num-ltr">${esc(r.phone || '—')}</td><td class="n hide-sm">${money(r.sales_total)}</td>
         <td class="n hide-sm">${money(r.collected_total)}</td>`}
-      <td class="n"><b>${money(r.balance)}</b></td>
       <td>${can('customers.edit') && r.id ? `<button class="btn sm ghost" data-edit="${r.id}" title="تعديل">✏️</button>` : ''}</td>
     </tr>`).join('') || '<tr><td colspan="6"><div class="empty">لا عملاء في الفترة دي</div></td></tr>'}
-  </table></div></div>`;
+  </table></div></div>
+  <div class="cust-cards">
+    ${(shown || []).map(r => `<div class="cust-card">
+      <div class="cc-top">
+        <a class="cc-name" href="#/customers/${r.id}">${esc(r.name)}</a>
+        ${can('customers.edit') && r.id ? `<button class="btn sm ghost" data-edit="${r.id}" title="تعديل">✏️</button>` : ''}
+      </div>
+      ${r.shop_name || r.address ? `<div class="cc-sub">${esc(r.shop_name || '')}${r.address ? ' — ' + esc(r.address) : ''}</div>` : ''}
+      ${r.phone ? `<div class="cc-sub num-ltr">${esc(r.phone)}</div>` : ''}
+      <div class="cc-grid">
+        ${per ? `<div><span>مبيعات الفترة</span><b>${money(r.sales)}</b></div>
+        <div><span>مرتجع</span><b>${money(r.returns)}</b></div>
+        <div><span>محصّل</span><b>${money(r.collected)}</b></div>
+        <div><span>الرصيد</span><b>${money(r.balance)}</b></div>`
+      : `<div><span>المبيعات</span><b>${money(r.sales_total)}</b></div>
+        <div><span>المحصّل</span><b>${money(r.collected_total)}</b></div>`}
+      </div>
+    </div>`).join('') || '<div class="empty">لا عملاء في الفترة دي</div>'}
+  </div>`;
 
   const foot = document.getElementById('cust-foot');
   if (foot) foot.innerHTML = `
     <div class="tiny muted">${intf((shown || []).length)} عميل${per ? ' عليهم حركة في الفترة' : ''}</div>
-    <div class="tiny muted" style="margin-top:4px">«مشتريات الفترة» رقم من ملفه القديم (إجمالي مشتريات خلال فترة)، مش مديونية ومش داخل في الرصيد.</div>
-    ${per ? '' : '<div class="tiny muted" style="margin-top:4px">الرصيد = الرصيد الافتتاحي + الفواتير − المرتجعات − التحصيل. المبيعات والمحصّل بيحسبوا الفواتير والدفعات المسجّلة في النظام؛ تاريخ المبيعات القديم اللي اترحّل مش فواتير فمش بيزودهم.</div>'}`;
+    <div class="tiny muted" style="margin-top:4px">«مشتريات الفترة» رقم من ملفه القديم (إجمالي مشتريات خلال فترة)، مش مديونية ومش داخل في الرصيد.</div>`;
 
   view.querySelectorAll('[data-edit]').forEach(b => b.onclick = e => {
     e.preventDefault(); e.stopPropagation();
