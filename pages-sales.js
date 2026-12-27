@@ -73,10 +73,10 @@ PAGES.dashboard = async function (view) {
 
   <div class="grid g2">
     <div class="card"><h3>الأصناف الأكثر مبيعًا</h3>
-      ${itemRows ? `<div class="tbl-wrap"><table class="tbl"><tr><th>الصنف</th><th>الكمية</th><th>القيمة</th></tr>${itemRows}</table></div>` : '<div class="empty">لا مبيعات في الفترة</div>'}
+      ${itemRows ? `<div class="tbl-wrap"><table class="tbl"><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">القيمة</th></tr>${itemRows}</table></div>` : '<div class="empty">لا مبيعات في الفترة</div>'}
     </div>
     <div class="card"><h3>أصناف راكدة (مخزون بدون حركة ٤٥ يوم)</h3>
-      ${stagRows ? `<div class="tbl-wrap"><table class="tbl"><tr><th>الصنف</th><th>المخزون</th><th>آخر حركة</th></tr>${stagRows}</table></div>` : '<div class="empty">لا أصناف راكدة</div>'}
+      ${stagRows ? `<div class="tbl-wrap"><table class="tbl"><tr><th>الصنف</th><th class="n">المخزون</th><th>آخر حركة</th></tr>${stagRows}</table></div>` : '<div class="empty">لا أصناف راكدة</div>'}
     </div>
   </div>
 
@@ -118,7 +118,7 @@ async function invoiceListPage(view, kind) {
   ${taHTML('ta-inv', 'ta-inv-res', 'ابحث برقم الفاتورة أو اسم العميل أو التليفون', q)}
   <div id="inv-list"><div class="card" style="padding:0;overflow:hidden">
     <div class="tbl-wrap"><table class="tbl">
-      <tr><th>رقم</th><th>العميل</th><th>التاريخ</th><th>القطع</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>
+      <tr><th>رقم</th><th>العميل</th><th>التاريخ</th><th class="n">القطع</th><th class="n">الإجمالي</th><th>الحالة</th><th></th></tr>
       ${(rows || []).map(r => `<tr>
         <td><a href="#/invoices/${r.id}"><b>${esc(r.number)}</b></a></td>
         <td>${esc(r.customer_name || '—')}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
@@ -549,7 +549,7 @@ async function invoiceView(view, id) {
     ${inv.status === 'void' ? '<div class="pill r" style="margin-top:10px">ملغاة — ' + esc(inv.void_reason || '') + '</div>' : ''}
   </div>
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>القيمة</th></tr>
+    <tr><th style="width:78px">الكود</th><th>الصنف</th><th class="n" style="width:64px">الكمية</th><th class="n" style="width:88px">السعر</th><th class="n" style="width:96px">القيمة</th></tr>
     ${(lines || []).map(l => `<tr><td class="tiny mono">${esc(l.item_code || '')}</td>
       <td>${esc(l.item_desc || '')}${l.colour ? '<div class="tiny muted">' + esc(l.colour) + '</div>' : ''}</td>
       <td class="n">${nf(l.qty, 0)}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.line_total)}</td></tr>`).join('')}
@@ -635,7 +635,7 @@ async function paymentsList(view) {
   </div>
   ${taHTML('ta-pay', 'ta-pay-res', 'ابحث بالعميل أو التليفون أو رقم الشيك', q)}
   <div id="pay-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>العميل</th><th>المبلغ</th><th>النوع</th><th>الاستحقاق</th><th>الحالة</th><th></th></tr>
+    <tr><th>العميل</th><th class="n">المبلغ</th><th>النوع</th><th>الاستحقاق</th><th>الحالة</th><th></th></tr>
     ${(rows || []).map(r => `<tr>
       <td>${esc(r.customer_name || '')}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
       <td class="n">${money(r.amount)}</td>
