@@ -302,16 +302,29 @@ async function reportBalances(box) {
 async function loadSalesRows(from, to) {
   const key = from + '..' + to;
   if (S._salesCache && S._salesCache.key === key) return S._salesCache.rows;
+  const q = off => 'sales_history?select=item_code,item_desc,qty,total,day,customer_id,legacy_customer_code'
+    + '&order=id.asc&limit=1000&offset=' + off;
   let rows = [], off = 0;
-  for (let i = 0; i < 15; i++) {
-    const ch = await sel('sales_history?select=item_code,item_desc,qty,total,day,customer_id,legacy_customer_code'
-      + '&order=id.asc&limit=1000&offset=' + off);
-    rows = rows.concat(ch || []);
-    if (!ch || ch.length < 1000) break;
-    off += 1000;
+  for (let i = 0; i < 12; i++) {
+    /* two pages per round trip - the table is paged at 1,000 rows by the server */
+    let a = null, b = null;
+    try { const pair = await Promise.all([sel(q(off)), sel(q(off + 1000))]); a = pair[0]; b = pair[1]; }
+    catch (e) { a = await sel(q(off)); }
+    rows = rows.concat(a || []);
+    if (!a || a.length < 1000) break;
+    if (b) { rows = rows.concat(b); if (b.length < 1000) break; }
+    off += 2000;
   }
   S._salesCache = { key, rows };
   return rows;
+}
+async function reportItemsList() {
+  if (!S._itemsCache) S._itemsCache = await itemsList('');
+  return S._itemsCache;
+}
+async function reportCustomersList() {
+  if (!S._custCache) S._custCache = await customersList('');
+  return S._custCache;
 }
 async function loadInvoiceLines(from, to) {
   const invs = await selAll('v_invoice_list?select=id,number,invoice_date,kind,status,customer_id,customer_name');
@@ -332,7 +345,7 @@ async function reportTopItems(box, p) {
   box.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز التقرير…</div></div>';
   const hist = (await loadSalesRows(p.from, p.to)).filter(h => inRange(h.day, p.from, p.to));
   const invL = await loadInvoiceLines(p.from, p.to);
-  const items = await itemsList('');
+  const items = await reportItemsList();
   const byCode = {}; (items || []).forEach(i => byCode[i.code] = i);
   const m = new Map();
   const add = (code, desc, colour, qty, val, sign) => {
@@ -382,7 +395,7 @@ async function reportSlowItems(box, p) {
   const last = {};
   hist.forEach(h => { const c = String(h.item_code || ''); const d = String(h.day || '').slice(0, 10);
     if (c && d && (!last[c] || d > last[c])) last[c] = d; });
-  const items = await itemsList('');
+  const items = await reportItemsList();
   const cut = new Date(); cut.setDate(cut.getDate() - 45);
   const cutISO = cut.toISOString().slice(0, 10);
   const rows = (items || []).filter(i => Number(i.stock_qty || 0) > 0 && (!last[i.code] || last[i.code] < cutISO))
@@ -414,7 +427,7 @@ async function reportTopBuyers(box, p) {
   box.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز التقرير…</div></div>';
   const hist = (await loadSalesRows(p.from, p.to)).filter(h => inRange(h.day, p.from, p.to));
   const invL = await loadInvoiceLines(p.from, p.to);
-  const custs = await customersList('');
+  const custs = await reportCustomersList();
   const byId = {}, byLegacy = {};
   (custs || []).forEach(c => { byId[c.id] = c; if (c.legacy_code) byLegacy[String(c.legacy_code)] = c; if (c.code) byLegacy[String(c.code)] = c; });
   const m = new Map();
