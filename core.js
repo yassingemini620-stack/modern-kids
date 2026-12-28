@@ -419,11 +419,27 @@ async function customersList(q) {
   return selAll('v_customer_balances?select=*&order=name.asc');
 }
 async function itemsList(q, cat, limit) {
-  let path = 'v_item_stock?select=*&order=name.asc';
+  let path = 'v_item_stock?select=*&order=code.asc';
   if (cat) path += '&category=eq.' + enc(cat);
   if (q) path += '&or=(name.ilike.*' + enc(q) + '*,code.ilike.*' + enc(q) + '*,barcode.eq.' + enc(q) + '*,colour.ilike.*' + enc(q) + '*)';
   if (q || limit) return sel(path + '&limit=' + (limit || 50));
   return selAll(path);
+}
+
+/* code order: 999 < 1000 < 1000/1 < 1000/2 < 1000/10 */
+function natCmp(a, b) {
+  const A = String(a == null ? '' : a), B = String(b == null ? '' : b);
+  const re = /(\d+)|(\D+)/g;
+  const pa = A.match(re) || [], pb = B.match(re) || [];
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i], y = pb[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const nx = /^\d/.test(x), ny = /^\d/.test(y);
+    if (nx && ny) { const d = Number(x) - Number(y); if (d) return d; }
+    else { if (x !== y) return x < y ? -1 : 1; }
+  }
+  return A < B ? -1 : A > B ? 1 : 0;
 }
 
 /* ---------- auth ---------- */
