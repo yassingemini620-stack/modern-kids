@@ -229,7 +229,8 @@ function attachTableExports() {
         if (aoa.length < 2) { bad('مفيش صفوف للتصدير'); return; }
         const head = aoa.shift();
         const t = ((card.querySelector('h3') || {}).innerText || '').trim();
-        const rep = { sales: 'مقارنة المبيعات', balances: 'أرصدة العملاء', stock: 'المخزون', profit: 'الأرباح' };
+        const rep = { sales: 'مقارنة المبيعات', balances: 'أرصدة العملاء', stock: 'المخزون', profit: 'الأرباح',
+          topitems: 'الأصناف الأكثر مبيعًا', slow: 'الأصناف الراكدة', buyers: 'العملاء الأكثر شراءً' };
         const name = (t || (page === 'reports' && rep[(S.route || {}).id]) || PAGE_AR[page] || 'تقرير').slice(0, 30);
         xlSave(name, name.slice(0, 28), head, aoa, head.map(h => Math.min(46, Math.max(12, String(h).length + 8))));
         ok('تم تصدير ' + intf(aoa.length) + ' صف');
