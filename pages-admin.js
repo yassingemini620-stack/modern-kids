@@ -175,7 +175,9 @@ PAGES.reports = async function (view) {
   const p = S.app._repPeriod || periodPresets().thisMonth;
   S.app._repPeriod = p;
   const tabs = [['sales', 'المبيعات والمقارنة', 'reports.sales'], ['balances', 'أرصدة العملاء', 'reports.customers'],
-    ['stock', 'المخزون', 'reports.inventory'], ['profit', 'الأرباح', 'reports.profit']].filter(t => can(t[2]));
+    ['stock', 'المخزون', 'reports.inventory'], ['topitems', 'الأكثر مبيعًا', 'reports.sales'],
+    ['slow', 'الراكدة', 'reports.inventory'], ['buyers', 'أكثر العملاء شراءً', 'reports.customers'],
+    ['profit', 'الأرباح', 'reports.profit']].filter(t => can(t[2]));
   if (!tabs.length) { view.innerHTML = '<div class="empty">لا تملك صلاحية</div>'; return; }
   const cur = tabs.find(t => t[0] === tab) ? tab : tabs[0][0];
   view.innerHTML = `
@@ -216,6 +218,9 @@ PAGES.reports = async function (view) {
   if (cur === 'sales') await reportSales(box, p);
   if (cur === 'balances') await reportBalances(box);
   if (cur === 'stock') await reportStock(box);
+  if (cur === 'topitems') await reportTopItems(box, p);
+  if (cur === 'slow') await reportSlowItems(box, p);
+  if (cur === 'buyers') await reportTopBuyers(box, p);
   if (cur === 'profit') await reportProfit(box, p);
 };
 
@@ -290,6 +295,166 @@ async function reportBalances(box) {
       esc(r.name), esc(r.shop_name || ''), money(r.sales_total), money(r.returns_total),
       money(r.collected_total), money(r.pending_total), money(r.balance)]),
     foot: ['الإجمالي', '', '', '', '', '', money(tot)]
+  })]);
+}
+
+/* ---------- shared sales data for the item / customer reports ---------- */
+async function loadSalesRows(from, to) {
+  const key = from + '..' + to;
+  if (S._salesCache && S._salesCache.key === key) return S._salesCache.rows;
+  let rows = [], off = 0;
+  for (let i = 0; i < 15; i++) {
+    const ch = await sel('sales_history?select=item_code,item_desc,qty,total,day,customer_id,legacy_customer_code'
+      + '&order=id.asc&limit=1000&offset=' + off);
+    rows = rows.concat(ch || []);
+    if (!ch || ch.length < 1000) break;
+    off += 1000;
+  }
+  S._salesCache = { key, rows };
+  return rows;
+}
+async function loadInvoiceLines(from, to) {
+  const invs = await selAll('v_invoice_list?select=id,number,invoice_date,kind,status,customer_id,customer_name');
+  const use = (invs || []).filter(v => v.status === 'active' && v.invoice_date >= from && v.invoice_date <= to);
+  if (!use.length) return [];
+  const ids = use.map(v => v.id).join(',');
+  const lines = await selAll('invoice_lines?select=*&invoice_id=in.(' + ids + ')');
+  const meta = {}; use.forEach(v => meta[v.id] = v);
+  return (lines || []).map(l => Object.assign({}, l, {
+    date: meta[l.invoice_id].invoice_date, cust_id: meta[l.invoice_id].customer_id,
+    cust_name: meta[l.invoice_id].customer_name, kind: meta[l.invoice_id].kind
+  }));
+}
+function inRange(day, from, to) { const d = String(day || '').slice(0, 10); return d >= from && d <= to; }
+
+/* report: best-selling items, one line per code (a code is one colour), invoices add the colour */
+async function reportTopItems(box, p) {
+  box.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز التقرير…</div></div>';
+  const hist = (await loadSalesRows(p.from, p.to)).filter(h => inRange(h.day, p.from, p.to));
+  const invL = await loadInvoiceLines(p.from, p.to);
+  const items = await itemsList('');
+  const byCode = {}; (items || []).forEach(i => byCode[i.code] = i);
+  const m = new Map();
+  const add = (code, desc, colour, qty, val, sign) => {
+    const k = code || '—';
+    if (!m.has(k)) m.set(k, { code: k, desc: '', colour: '', qty: 0, value: 0 });
+    const r = m.get(k);
+    if (!r.desc && desc) r.desc = desc;
+    if (!r.colour && colour) r.colour = colour;
+    r.qty += sign * Number(qty || 0); r.value += sign * Number(val || 0);
+  };
+  hist.forEach(h => add(h.item_code, h.item_desc, '', h.qty, h.total, 1));
+  invL.forEach(l => add(l.item_code, l.item_desc, l.colour, l.qty, l.line_total, l.kind === 'return' ? -1 : 1));
+  const rows = [...m.values()].filter(r => r.qty !== 0 || r.value !== 0).sort((a, b) => b.qty - a.qty);
+  const totQ = rows.reduce((a, r) => a + r.qty, 0), totV = rows.reduce((a, r) => a + r.value, 0);
+  const tr = rows.map(r => {
+    const it = byCode[r.code] || {};
+    const nm = r.desc || it.name || '';
+    const colour = r.colour || it.colour || '';
+    return `<tr><td class="tiny mono"><b>${esc(r.code)}</b></td>
+      <td>${esc(nm)}${colour ? '<div class="tiny muted">' + esc(colour) + '</div>' : ''}</td>
+      <td class="n">${nf(r.qty, 0)}</td><td class="n">${money(r.value)}</td>
+      <td class="n tiny muted">${totQ ? pct(r.qty / totQ * 100) : '—'}</td></tr>`;
+  }).join('');
+  box.innerHTML = `
+  <div class="row no-print" style="margin-bottom:8px;gap:6px">
+    <button class="btn sm" id="pr-ti">طباعة التقرير</button></div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    <tr><th>الكود</th><th>الصنف / اللون</th><th class="n">القطع</th><th class="n">القيمة</th><th class="n">%</th></tr>
+    ${tr || '<tr><td colspan="5"><div class="empty">لا مبيعات في الفترة</div></td></tr>'}
+    <tr class="tot"><td colspan="2">الإجمالي</td><td class="n">${nf(totQ, 0)}</td><td class="n">${money(totV)}</td><td></td></tr>
+  </table></div></div>
+  <div class="tiny muted" style="margin-top:6px">الفترة ${fmtDate(p.from)} — ${fmtDate(p.to)}. الكود الواحد = لون واحد. الألوان بتظهر كاملة في السطور اللي جاية من فواتير النظام؛ ملف المبيعات القديم اللي اترحّل مسجّل بالكود الأساسي بدون لون.</div>`;
+  const pb = document.getElementById('pr-ti');
+  if (pb) pb.onclick = () => printDocs([docHTML({
+    title: 'الأصناف الأكثر مبيعًا', subtitle: 'الفترة ' + fmtDate(p.from) + ' — ' + fmtDate(p.to),
+    head: ['الكود', 'الصنف / اللون', 'القطع', 'القيمة', '%'], align: ['', 'd', 'n', 'n', 'n'],
+    rows: rows.map(r => { const it = byCode[r.code] || {}; const nm = r.desc || it.name || ''; const col = r.colour || it.colour || '';
+      return [esc(r.code), esc(nm) + (col ? ' — ' + esc(col) : ''), nf(r.qty, 0), money(r.value), totQ ? pct(r.qty / totQ * 100) : '—']; }),
+    foot: ['', 'الإجمالي', nf(totQ, 0), money(totV), '']
+  })]);
+}
+
+/* report: stagnant items - stock on hand with no sale for 45 days */
+async function reportSlowItems(box, p) {
+  box.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز التقرير…</div></div>';
+  const hist = await loadSalesRows(p.from, p.to);
+  const last = {};
+  hist.forEach(h => { const c = String(h.item_code || ''); const d = String(h.day || '').slice(0, 10);
+    if (c && d && (!last[c] || d > last[c])) last[c] = d; });
+  const items = await itemsList('');
+  const cut = new Date(); cut.setDate(cut.getDate() - 45);
+  const cutISO = cut.toISOString().slice(0, 10);
+  const rows = (items || []).filter(i => Number(i.stock_qty || 0) > 0 && (!last[i.code] || last[i.code] < cutISO))
+    .sort((a, b) => Number(b.stock_qty) - Number(a.stock_qty));
+  const totPieces = rows.reduce((a, i) => a + Number(i.stock_qty || 0), 0);
+  const tr = rows.map(i => `<tr><td class="tiny mono"><b>${esc(i.code)}</b></td>
+      <td>${esc(i.name)}${i.colour ? '<div class="tiny muted">' + esc(i.colour) + '</div>' : ''}</td>
+      <td class="n"><b>${nf(i.stock_qty, 0)}</b></td>
+      <td class="tiny muted">${last[i.code] ? 'آخر بيع ' + fmtDate(last[i.code]) : 'لم يُبع'}</td></tr>`).join('');
+  box.innerHTML = `
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-sl">طباعة التقرير</button></div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    <tr><th>الكود</th><th>الصنف / اللون</th><th class="n">المخزون</th><th>آخر بيع</th></tr>
+    ${tr || '<tr><td colspan="4"><div class="empty">لا أصناف راكدة</div></td></tr>'}
+    <tr class="tot"><td colspan="2">الإجمالي (${intf(rows.length)} صنف)</td><td class="n">${nf(totPieces, 0)}</td><td></td></tr>
+  </table></div></div>
+  <div class="tiny muted" style="margin-top:6px">الصنف اللي عليه رصيد ومابقاش له بيع من ${fmtDate(cutISO)} (٤٥ يوم).</div>`;
+  const pb = document.getElementById('pr-sl');
+  if (pb) pb.onclick = () => printDocs([docHTML({
+    title: 'الأصناف الراكدة', subtitle: 'رصيد بدون حركة بيع من ' + fmtDate(cutISO),
+    head: ['الكود', 'الصنف / اللون', 'المخزون', 'آخر بيع'], align: ['', 'd', 'n', ''],
+    rows: rows.map(i => [esc(i.code), esc(i.name) + (i.colour ? ' — ' + esc(i.colour) : ''), nf(i.stock_qty, 0), last[i.code] ? fmtDate(last[i.code]) : 'لم يُبع']),
+    foot: ['', 'الإجمالي (' + intf(rows.length) + ' صنف)', nf(totPieces, 0), '']
+  })]);
+}
+
+/* report: biggest buyers - pieces, how many different items, and money */
+async function reportTopBuyers(box, p) {
+  box.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز التقرير…</div></div>';
+  const hist = (await loadSalesRows(p.from, p.to)).filter(h => inRange(h.day, p.from, p.to));
+  const invL = await loadInvoiceLines(p.from, p.to);
+  const custs = await customersList('');
+  const byId = {}, byLegacy = {};
+  (custs || []).forEach(c => { byId[c.id] = c; if (c.legacy_code) byLegacy[String(c.legacy_code)] = c; if (c.code) byLegacy[String(c.code)] = c; });
+  const m = new Map();
+  const add = (key, name, code, qty, val, sign) => {
+    if (!m.has(key)) m.set(key, { name: name || '—', pieces: 0, codes: new Set(), value: 0 });
+    const r = m.get(key);
+    if (name && r.name === '—') r.name = name;
+    if (code) r.codes.add(String(code));
+    r.pieces += sign * Number(qty || 0); r.value += sign * Number(val || 0);
+  };
+  hist.forEach(h => {
+    const c = h.customer_id ? byId[h.customer_id] : byLegacy[String(h.legacy_customer_code || '')];
+    const key = c ? c.id : ('legacy:' + (h.legacy_customer_code || '?'));
+    add(key, c ? c.name : ('كود قديم ' + (h.legacy_customer_code || '—')), h.item_code, h.qty, h.total, 1);
+  });
+  invL.forEach(l => {
+    const c = byId[l.cust_id];
+    const key = c ? c.id : ('inv:' + (l.cust_name || '?'));
+    add(key, c ? c.name : l.cust_name, l.item_code, l.qty, l.line_total, l.kind === 'return' ? -1 : 1);
+  });
+  const rows = [...m.values()].map(r => ({ name: r.name, pieces: r.pieces, codes: r.codes.size, value: r.value }))
+    .filter(r => r.pieces !== 0 || r.value !== 0).sort((a, b) => b.value - a.value);
+  const totV = rows.reduce((a, r) => a + r.value, 0), totP = rows.reduce((a, r) => a + r.pieces, 0);
+  const tr = rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${nf(r.codes, 0)}</td>
+      <td class="n">${nf(r.pieces, 0)}</td><td class="n"><b>${money(r.value)}</b></td>
+      <td class="n tiny muted">${totV ? pct(r.value / totV * 100) : '—'}</td></tr>`).join('');
+  box.innerHTML = `
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-by">طباعة التقرير</button></div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
+    <tr><th>العميل</th><th class="n">عدد الأصناف</th><th class="n">القطع</th><th class="n">القيمة</th><th class="n">%</th></tr>
+    ${tr || '<tr><td colspan="5"><div class="empty">لا مبيعات في الفترة</div></td></tr>'}
+    <tr class="tot"><td>الإجمالي (${intf(rows.length)} عميل)</td><td></td><td class="n">${nf(totP, 0)}</td><td class="n">${money(totV)}</td><td></td></tr>
+  </table></div></div>
+  <div class="tiny muted" style="margin-top:6px">الفترة ${fmtDate(p.from)} — ${fmtDate(p.to)}. عدد الأصناف = عدد الأكواد المختلفة اللي اشتراها العميل.</div>`;
+  const pb = document.getElementById('pr-by');
+  if (pb) pb.onclick = () => printDocs([docHTML({
+    title: 'العملاء الأكثر شراءً', subtitle: 'الفترة ' + fmtDate(p.from) + ' — ' + fmtDate(p.to),
+    head: ['العميل', 'عدد الأصناف', 'القطع', 'القيمة', '%'], align: ['d', 'n', 'n', 'n', 'n'],
+    rows: rows.map(r => [esc(r.name), nf(r.codes, 0), nf(r.pieces, 0), money(r.value), totV ? pct(r.value / totV * 100) : '—']),
+    foot: ['الإجمالي (' + intf(rows.length) + ' عميل)', '', nf(totP, 0), money(totV), '']
   })]);
 }
 
