@@ -361,13 +361,21 @@ async function loadInvoiceLines(from, to) {
 }
 function inRange(day, from, to) { const d = String(day || '').slice(0, 10); return d >= from && d <= to; }
 
+/* one server call feeds all three reports; the browser path stays as a fallback */
+async function reportData(p) {
+  const key = p.from + '..' + p.to;
+  if (S._repData && S._repData.key === key) return S._repData.d;
+  const d = await rpc('api_sales_reports', { p_from: p.from, p_to: p.to });
+  if (d && d.items) { S._repData = { key, d }; return d; }
+  return null;
+}
+
 /* report: best-selling items, one line per code (a code is one colour), invoices add the colour */
 async function reportTopItems(box, p) {
   box.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز التقرير…</div></div>';
-  const hist = (await loadSalesRows(p.from, p.to)).filter(h => inRange(h.day, p.from, p.to));
-  const invL = await loadInvoiceLines(p.from, p.to);
   const items = await reportItemsList();
   const byCode = {}; (items || []).forEach(i => byCode[i.code] = i);
+  const srv = await reportData(p).catch(() => null);
   const m = new Map();
   const add = (code, desc, colour, qty, val, sign) => {
     const k = code || '—';
@@ -377,8 +385,14 @@ async function reportTopItems(box, p) {
     if (!r.colour && colour) r.colour = colour;
     r.qty += sign * Number(qty || 0); r.value += sign * Number(val || 0);
   };
-  hist.forEach(h => add(h.item_code, h.item_desc, '', h.qty, h.total, 1));
-  invL.forEach(l => add(l.item_code, l.item_desc, l.colour, l.qty, l.line_total, l.kind === 'return' ? -1 : 1));
+  if (srv) {
+    srv.items.forEach(r => add(r.code, r.descr, '', r.qty, r.val, 1));
+  } else {
+    const hist = (await loadSalesRows(p.from, p.to)).filter(h => inRange(h.day, p.from, p.to));
+    const invL = await loadInvoiceLines(p.from, p.to);
+    hist.forEach(h => add(h.item_code, h.item_desc, '', h.qty, h.total, 1));
+    invL.forEach(l => add(l.item_code, l.item_desc, l.colour, l.qty, l.line_total, l.kind === 'return' ? -1 : 1));
+  }
   const rows = [...m.values()].filter(r => r.qty !== 0 || r.value !== 0).sort((a, b) => b.qty - a.qty);
   const totQ = rows.reduce((a, r) => a + r.qty, 0), totV = rows.reduce((a, r) => a + r.value, 0);
   const tr = rows.map(r => {
@@ -412,11 +426,18 @@ async function reportTopItems(box, p) {
 /* report: stagnant items - stock on hand with no sale for 45 days */
 async function reportSlowItems(box, p) {
   box.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز التقرير…</div></div>';
-  const hist = await loadSalesRows(p.from, p.to);
+  const srv = await reportData(p).catch(() => null);
   const last = {};
-  hist.forEach(h => { const c = String(h.item_code || ''); const d = String(h.day || '').slice(0, 10);
-    if (c && d && (!last[c] || d > last[c])) last[c] = d; });
-  const items = await reportItemsList();
+  let items;
+  if (srv && srv.stock) {
+    items = srv.stock.map(i => ({ code: i.code, name: i.name, colour: i.colour, base_code: i.base_code, stock_qty: i.stock }));
+    srv.stock.forEach(i => { if (i.last_day) last[i.code] = String(i.last_day).slice(0, 10); });
+  } else {
+    const hist = await loadSalesRows(p.from, p.to);
+    hist.forEach(h => { const c = String(h.item_code || ''); const d = String(h.day || '').slice(0, 10);
+      if (c && d && (!last[c] || d > last[c])) last[c] = d; });
+    items = await reportItemsList();
+  }
   const cut = new Date(); cut.setDate(cut.getDate() - 45);
   const cutISO = cut.toISOString().slice(0, 10);
   const lastOf = i => {
@@ -450,8 +471,7 @@ async function reportSlowItems(box, p) {
 /* report: biggest buyers - pieces, how many different items, and money */
 async function reportTopBuyers(box, p) {
   box.innerHTML = '<div class="card" style="padding:16px 14px"><div class="loadbar"><span class="spin"></span> بنجهّز التقرير…</div></div>';
-  const hist = (await loadSalesRows(p.from, p.to)).filter(h => inRange(h.day, p.from, p.to));
-  const invL = await loadInvoiceLines(p.from, p.to);
+  const srv = await reportData(p).catch(() => null);
   const custs = await reportCustomersList();
   const byId = {}, byLegacy = {};
   (custs || []).forEach(c => { byId[c.id] = c; if (c.legacy_code) byLegacy[String(c.legacy_code)] = c; if (c.code) byLegacy[String(c.code)] = c; });
@@ -466,6 +486,25 @@ async function reportTopBuyers(box, p) {
   const legacy = await legacyNames();
   const appByName = {};
   (custs || []).forEach(c => { const k = normName(c.name); if (k.length >= 4) (appByName[k] = appByName[k] || []).push(c); });
+  if (srv) {
+    srv.custs.forEach(r => {
+      let name = (r.nm || '').trim(), key = r.cid || '';
+      if (!name && r.lcode && legacy[String(r.lcode)]) {
+        const lg = legacy[String(r.lcode)];
+        const hit = appByName[normName(lg.n)];
+        if (hit && hit.length === 1) { name = hit[0].name; key = hit[0].id; }
+        else name = lg.n;
+      }
+      if (!key) key = 'legacy:' + (r.lcode || '?');
+      if (!name) name = 'كود قديم ' + (r.lcode || '—');
+      const row = m.get(key) || { name: name, pieces: 0, codes: 0, value: 0, _codes: new Set() };
+      row.name = row.name === '—' ? name : row.name;
+      row.pieces += Number(r.pieces || 0); row.value += Number(r.val || 0); row.codes += Number(r.codes || 0);
+      m.set(key, row);
+    });
+  } else {
+  const hist = (await loadSalesRows(p.from, p.to)).filter(h => inRange(h.day, p.from, p.to));
+  const invL = await loadInvoiceLines(p.from, p.to);
   hist.forEach(h => {
     let c = h.customer_id ? byId[h.customer_id] : byLegacy[String(h.legacy_customer_code || '')];
     let key = c ? c.id : '', name = c ? c.name : '';
@@ -486,7 +525,8 @@ async function reportTopBuyers(box, p) {
     const key = c ? c.id : ('inv:' + (l.cust_name || '?'));
     add(key, c ? c.name : l.cust_name, l.item_code, l.qty, l.line_total, l.kind === 'return' ? -1 : 1);
   });
-  const rows = [...m.values()].map(r => ({ name: r.name, pieces: r.pieces, codes: r.codes.size, value: r.value }))
+  }
+  const rows = [...m.values()].map(r => ({ name: r.name, pieces: r.pieces, codes: (r.codes && r.codes.size) || Number(r.codes || 0), value: r.value }))
     .filter(r => r.pieces !== 0 || r.value !== 0).sort((a, b) => b.value - a.value);
   const totV = rows.reduce((a, r) => a + r.value, 0), totP = rows.reduce((a, r) => a + r.pieces, 0);
   const tr = rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${nf(r.codes, 0)}</td>
