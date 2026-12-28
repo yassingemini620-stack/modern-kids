@@ -496,7 +496,7 @@ async function reportTopBuyers(box, p) {
         else name = lg.n;
       }
       if (!key) key = 'legacy:' + (r.lcode || '?');
-      if (!name) name = 'كود قديم ' + (r.lcode || '—');
+      if (!name) name = 'كود قديم ' + (r.lcode || '—') + (r.inv ? ' · آخر فاتورة ' + r.inv : '');
       const row = m.get(key) || { name: name, pieces: 0, codes: 0, value: 0, _codes: new Set() };
       row.name = row.name === '—' ? name : row.name;
       row.pieces += Number(r.pieces || 0); row.value += Number(r.val || 0); row.codes += Number(r.codes || 0);
