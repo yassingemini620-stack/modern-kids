@@ -304,16 +304,21 @@ async function loadSalesRows(from, to) {
   if (S._salesCache && S._salesCache.key === key) return S._salesCache.rows;
   const q = off => 'sales_history?select=item_code,item_desc,qty,total,day,customer_id,legacy_customer_code'
     + '&order=id.asc&limit=1000&offset=' + off;
-  let rows = [], off = 0;
-  for (let i = 0; i < 12; i++) {
-    /* two pages per round trip - the table is paged at 1,000 rows by the server */
-    let a = null, b = null;
-    try { const pair = await Promise.all([sel(q(off)), sel(q(off + 1000))]); a = pair[0]; b = pair[1]; }
-    catch (e) { a = await sel(q(off)); }
-    rows = rows.concat(a || []);
-    if (!a || a.length < 1000) break;
-    if (b) { rows = rows.concat(b); if (b.length < 1000) break; }
-    off += 2000;
+  let rows = [], off = 0, guard = 0;
+  while (guard++ < 20) {
+    /* two pages per round trip; a failed page is fetched again, never skipped */
+    const pair = await Promise.allSettled([sel(q(off)), sel(q(off + 1000))]);
+    const a = pair[0].status === 'fulfilled' ? (pair[0].value || []) : await sel(q(off)).catch(() => []);
+    rows = rows.concat(a);
+    if (a.length < 1000) break;
+    const b = pair[1].status === 'fulfilled' ? (pair[1].value || []) : null;
+    if (b) {
+      rows = rows.concat(b);
+      if (b.length < 1000) break;
+      off += 2000;
+    } else {
+      off += 1000;
+    }
   }
   S._salesCache = { key, rows };
   return rows;
