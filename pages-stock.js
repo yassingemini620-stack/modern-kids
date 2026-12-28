@@ -78,7 +78,7 @@ PAGES.items = async function (view) {
   const ie = document.getElementById('items-exp');
   if (ie) ie.onclick = itemsStockExport;
   view.querySelectorAll('[data-edit]').forEach(b => b.onclick = async () => {
-    const r = await sel('items', 'select=*&id=eq.' + enc(b.dataset.edit));
+    const r = await sel('v_item_stock', 'select=*&id=eq.' + enc(b.dataset.edit));
     itemForm(r[0]);
   });
   view.querySelectorAll('[data-move]').forEach(b => b.onclick = async () => {
@@ -104,6 +104,11 @@ async function itemsStockExport() {
     xlSave('الأصناف', 'الأصناف', ['الكود', 'الصنف', 'اللون', 'سري', 'ديفو', 'كسر', 'الإجمالي'], aoa, [16, 52, 20, 10, 10, 10, 12]);
     ok('تم تصدير ' + intf(aoa.length) + ' صنف');
   } catch (e) { err('التصدير فشل: ' + (e && e.message ? e.message : e)); }
+}
+
+/* the balance the page shows for سري: total minus the defect and broken parts */
+function qGood(it) {
+  return Number(it.stock_qty || 0) - Number(it.qty_defect || 0) - Number(it.qty_broken || 0);
 }
 
 function itemForm(item) {
@@ -141,9 +146,24 @@ function itemForm(item) {
       <div class="field"><label>الباركود</label><input class="inp" id="i-bar" value="${esc(it.barcode || '')}"></div>
     </div>
     ${item ? '' : `<div class="field"><label>رصيد افتتاحي (اختياري)</label><input class="inp" id="i-qty" inputmode="decimal" value="0"></div>`}
+    ${item && can('inventory.move') ? `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0">
+      <div class="tiny muted" style="margin-bottom:6px">رصيد المخزون — عدّله هنا لو الجرد اتغير، من غير ما تعمل حركة</div>
+      <div class="grid g3">
+        <div class="field"><label>سري</label><input class="inp" id="i-qgood" inputmode="decimal" value="${qGood(it)}"></div>
+        <div class="field"><label>ديفو</label><input class="inp" id="i-qdef" inputmode="decimal" value="${Number(it.qty_defect || 0)}"></div>
+        <div class="field"><label>كسر</label><input class="inp" id="i-qbrk" inputmode="decimal" value="${Number(it.qty_broken || 0)}"></div>
+      </div>
+      <div class="tiny" style="margin-top:6px">الإجمالي: <b id="i-qtotal">${nf(Number(it.stock_qty || 0), 0)}</b> — أي فرق بيتسجل «تسوية» في حركة الصنف بتاريخ النهارده.</div>
+    </div>` : ''}
     <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ</button></div>`, {
     onMount(box) {
       box.querySelector('#f-cancel').onclick = closeModal;
+      const qg = box.querySelector('#i-qgood'), qd = box.querySelector('#i-qdef'), qb = box.querySelector('#i-qbrk');
+      if (qg) {
+        const tot = () => Number(qg.value || 0) + Number(qd.value || 0) + Number(qb.value || 0);
+        const paint = () => { const el = box.querySelector('#i-qtotal'); if (el) el.textContent = nf(tot(), 0); };
+        [qg, qd, qb].forEach(el => el.addEventListener('input', paint));
+      }
       box.querySelector('#f-save').onclick = async () => {
         const code = box.querySelector('#i-code').value.trim();
         const name = box.querySelector('#i-name').value.trim();
@@ -162,7 +182,21 @@ function itemForm(item) {
           pack_qty: box.querySelector('#i-packqty').value || '',
           pack_price: box.querySelector('#i-packprice').value || ''
         };
-        try { await rpc('api_save_item', { p }); closeModal(); ok('تم الحفظ'); route(); } catch (e) { err(e); }
+        try {
+          await rpc('api_save_item', { p });
+          let changed = false;
+          if (qg && item) {
+            const g0 = qGood(it), d0 = Number(it.qty_defect || 0), b0 = Number(it.qty_broken || 0);
+            const g1 = Number(qg.value || 0), d1 = Number(qd.value || 0), b1 = Number(qb.value || 0);
+            if (g1 < 0 || d1 < 0 || b1 < 0) { bad('الرصيد ما ينفعش يكون بالسالب'); return; }
+            if (g1 !== g0 || d1 !== d0 || b1 !== b0) {
+              const rr = await rpc('api_item_stock_set', { p_item: it.id, p_good: g1, p_defect: d1, p_broken: b1 });
+              if (!rr || !rr.ok) { err('اتحفظ الصنف لكن تعديل الرصيد فشل'); return; }
+              changed = true;
+            }
+          }
+          closeModal(); ok(changed ? 'تم الحفظ وتعديل الرصيد (متسجل تسوية)' : 'تم الحفظ'); route();
+        } catch (e) { err(e); }
       };
     }
   });
