@@ -403,13 +403,17 @@ async function reportSlowItems(box, p) {
   const items = await reportItemsList();
   const cut = new Date(); cut.setDate(cut.getDate() - 45);
   const cutISO = cut.toISOString().slice(0, 10);
-  const rows = (items || []).filter(i => Number(i.stock_qty || 0) > 0 && (!last[i.code] || last[i.code] < cutISO))
+  const lastOf = i => {
+    const a = last[i.code], b = last[i.base_code];
+    return a && b ? (a > b ? a : b) : (a || b || '');
+  };
+  const rows = (items || []).filter(i => Number(i.stock_qty || 0) > 0 && (!lastOf(i) || lastOf(i) < cutISO))
     .sort((a, b) => Number(b.stock_qty) - Number(a.stock_qty));
   const totPieces = rows.reduce((a, i) => a + Number(i.stock_qty || 0), 0);
   const tr = rows.map(i => `<tr><td class="tiny mono"><b>${esc(i.code)}</b></td>
       <td>${esc(i.name)}${i.colour ? '<div class="tiny muted">' + esc(i.colour) + '</div>' : ''}</td>
       <td class="n"><b>${nf(i.stock_qty, 0)}</b></td>
-      <td class="tiny muted">${last[i.code] ? 'آخر بيع ' + fmtDate(last[i.code]) : 'لم يُبع'}</td></tr>`).join('');
+      <td class="tiny muted">${lastOf(i) ? 'آخر بيع ' + fmtDate(lastOf(i)) : 'لم يُبع'}</td></tr>`).join('');
   box.innerHTML = `
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-sl">طباعة التقرير</button></div>
   <div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
@@ -422,7 +426,7 @@ async function reportSlowItems(box, p) {
   if (pb) pb.onclick = () => printDocs([docHTML({
     title: 'الأصناف الراكدة', subtitle: 'رصيد بدون حركة بيع من ' + fmtDate(cutISO),
     head: ['الكود', 'الصنف / اللون', 'المخزون', 'آخر بيع'], align: ['', 'd', 'n', ''],
-    rows: rows.map(i => [esc(i.code), esc(i.name) + (i.colour ? ' — ' + esc(i.colour) : ''), nf(i.stock_qty, 0), last[i.code] ? fmtDate(last[i.code]) : 'لم يُبع']),
+    rows: rows.map(i => [esc(i.code), esc(i.name) + (i.colour ? ' — ' + esc(i.colour) : ''), nf(i.stock_qty, 0), lastOf(i) ? fmtDate(lastOf(i)) : 'لم يُبع']),
     foot: ['', 'الإجمالي (' + intf(rows.length) + ' صنف)', nf(totPieces, 0), '']
   })]);
 }
