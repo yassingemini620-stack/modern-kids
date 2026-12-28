@@ -302,6 +302,10 @@ async function reportBalances(box) {
 async function loadSalesRows(from, to) {
   const key = from + '..' + to;
   if (S._salesCache && S._salesCache.key === key && S._salesCache.rows.length) return S._salesCache.rows;
+  try {
+    const raw = sessionStorage.getItem('mk_sales_' + key);
+    if (raw) { const r2 = JSON.parse(raw); if (r2 && r2.length) { S._salesCache = { key, rows: r2 }; return r2; } }
+  } catch (e) { }
   const q = off => 'sales_history?select=item_code,item_desc,qty,total,day,customer_id,legacy_customer_code'
     + '&order=id.asc&limit=1000&offset=' + off;
   let rows = [], off = 0, guard = 0;
@@ -315,8 +319,25 @@ async function loadSalesRows(from, to) {
     if (a.length < 1000) break;
     off += 1000;
   }
-  if (rows.length) S._salesCache = { key, rows };
+  if (rows.length) {
+    S._salesCache = { key, rows };
+    try { sessionStorage.setItem('mk_sales_' + key, JSON.stringify(rows)); } catch (e) { }
+  }
   return rows;
+}
+let _legacyNames = null;
+async function legacyNames() {
+  if (_legacyNames) return _legacyNames;
+  try {
+    const r = await fetch('assets/legacy-customers.json?v=' + (window.CUR || '1'));
+    _legacyNames = await r.json();
+  } catch (e) { _legacyNames = {}; }
+  return _legacyNames;
+}
+function normName(s) {
+  return String(s || '').replace(/[\u064B-\u0652]/g, '').replace(/[إأآا]/g, 'ا')
+    .replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^\w\s\u0600-\u06FF]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
 }
 async function reportItemsList() {
   if (!S._itemsCache) S._itemsCache = await itemsList('');
@@ -442,10 +463,23 @@ async function reportTopBuyers(box, p) {
     if (code) r.codes.add(String(code));
     r.pieces += sign * Number(qty || 0); r.value += sign * Number(val || 0);
   };
+  const legacy = await legacyNames();
+  const appByName = {};
+  (custs || []).forEach(c => { const k = normName(c.name); if (k.length >= 4) (appByName[k] = appByName[k] || []).push(c); });
   hist.forEach(h => {
-    const c = h.customer_id ? byId[h.customer_id] : byLegacy[String(h.legacy_customer_code || '')];
-    const key = c ? c.id : ('legacy:' + (h.legacy_customer_code || '?'));
-    add(key, c ? c.name : ('كود قديم ' + (h.legacy_customer_code || '—')), h.item_code, h.qty, h.total, 1);
+    let c = h.customer_id ? byId[h.customer_id] : byLegacy[String(h.legacy_customer_code || '')];
+    let key = c ? c.id : '', name = c ? c.name : '';
+    if (!c && h.legacy_customer_code) {
+      const lg = legacy[String(h.legacy_customer_code)];
+      if (lg && lg.n) {
+        const hit = appByName[normName(lg.n)];
+        if (hit && hit.length === 1) { c = hit[0]; key = c.id; name = c.name; }
+        else { name = lg.n; key = 'legacy:' + h.legacy_customer_code; }
+      }
+    }
+    if (!key) key = 'legacy:' + (h.legacy_customer_code || '?');
+    if (!name) name = 'كود قديم ' + (h.legacy_customer_code || '—');
+    add(key, name, h.item_code, h.qty, h.total, 1);
   });
   invL.forEach(l => {
     const c = byId[l.cust_id];
