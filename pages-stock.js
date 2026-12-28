@@ -6,6 +6,7 @@ PAGES.items = async function (view) {
   const cat = S.app._q_items_cat || '';
   const lim = S.app._items_limit || 0;
   const [rows, counts] = await Promise.all([itemsList(q, cat, lim), rpc('api_item_counts').catch(() => null)]);
+  rows.sort((a, b) => natCmp(a.code, b.code));
   const showCost = can('items.cost');
   view.innerHTML = `
   <div class="page-title">الأصناف
