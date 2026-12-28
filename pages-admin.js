@@ -329,8 +329,7 @@ let _legacyNames = null;
 async function legacyNames() {
   if (_legacyNames) return _legacyNames;
   try {
-    const r = await fetch('assets/legacy-customers.json?v=' + (window.CUR || '1'));
-    _legacyNames = await r.json();
+    _legacyNames = (await rpc('api_legacy_customers')) || {};
   } catch (e) { _legacyNames = {}; }
   return _legacyNames;
 }
