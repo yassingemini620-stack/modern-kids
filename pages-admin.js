@@ -301,26 +301,21 @@ async function reportBalances(box) {
 /* ---------- shared sales data for the item / customer reports ---------- */
 async function loadSalesRows(from, to) {
   const key = from + '..' + to;
-  if (S._salesCache && S._salesCache.key === key) return S._salesCache.rows;
+  if (S._salesCache && S._salesCache.key === key && S._salesCache.rows.length) return S._salesCache.rows;
   const q = off => 'sales_history?select=item_code,item_desc,qty,total,day,customer_id,legacy_customer_code'
     + '&order=id.asc&limit=1000&offset=' + off;
   let rows = [], off = 0, guard = 0;
-  while (guard++ < 20) {
-    /* two pages per round trip; a failed page is fetched again, never skipped */
-    const pair = await Promise.allSettled([sel(q(off)), sel(q(off + 1000))]);
-    const a = pair[0].status === 'fulfilled' ? (pair[0].value || []) : await sel(q(off)).catch(() => []);
+  while (guard++ < 40) {
+    let a = null;
+    for (let t = 0; t < 3 && a === null; t++) {
+      try { a = await sel(q(off)); } catch (e) { a = null; await new Promise(r => setTimeout(r, 500)); }
+    }
+    if (a === null) break;                     /* three tries failed - stop, do not pretend */
     rows = rows.concat(a);
     if (a.length < 1000) break;
-    const b = pair[1].status === 'fulfilled' ? (pair[1].value || []) : null;
-    if (b) {
-      rows = rows.concat(b);
-      if (b.length < 1000) break;
-      off += 2000;
-    } else {
-      off += 1000;
-    }
+    off += 1000;
   }
-  S._salesCache = { key, rows };
+  if (rows.length) S._salesCache = { key, rows };
   return rows;
 }
 async function reportItemsList() {
