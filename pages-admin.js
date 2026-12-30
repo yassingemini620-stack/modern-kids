@@ -650,7 +650,6 @@ function staffForm(s) {
     </div>
     <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ</button></div>`, {
     onMount(box) {
-      if (focusId) { const f = box.querySelector('#' + focusId); if (f) { f.focus(); f.select && f.select(); } }
       box.querySelector('#f-cancel').onclick = closeModal;
       box.querySelector('#f-save').onclick = async () => {
         const name = box.querySelector('#s-name').value.trim();
