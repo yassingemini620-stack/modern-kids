@@ -166,6 +166,8 @@ function qrSvg(text) {
 }
 PAGES.qr = async function (view) {
   const q = S.app._q_qr || '';
+  let size = S.app._qr_size || localStorage.getItem('mk_qr_size') || 'label40';
+  if (!['label40', 'a4big', 'sheet'].includes(size)) size = 'label40';
   const cat = S.app._cat_qr || '';
   const col = S.app._col_qr || '';
   const all = await itemsList('', '', 2000);
@@ -178,9 +180,16 @@ PAGES.qr = async function (view) {
   view.innerHTML = `
   <div class="page-title">QR للموديلات
     <div class="sp">
-      <button class="btn" id="go">طباعة — ملصق لكل صفحة (${intf((rows || []).length)})</button>
-      <button class="btn ghost" id="go-sheet">طباعة شيت ملصقات</button>
+      <button class="btn" id="go">${size === 'label40' ? 'طباعة ملصقات ٤٠×٢٠ مم' : size === 'sheet' ? 'طباعة شيت ملصقات' : 'طباعة — ملصق لكل صفحة'} (${intf((rows || []).length)})</button>
     </div>
+  </div>
+  <div class="card" style="margin-bottom:10px">
+    <div class="small" style="margin-bottom:6px"><b>مقاس الملصق</b> <span class="muted tiny">— اختيارك بيتحفظ ويفضل زي ما هو</span></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      ${[['label40', 'ملصق ٤٠×٢٠ مم (New Stock)'], ['a4big', 'A4 — ملصق كبير'], ['sheet', 'شيت A4']]
+        .map(([k, l]) => `<button class="btn sm ${size === k ? '' : 'ghost'}" data-size="${k}">${l}</button>`).join('')}
+    </div>
+    ${size === 'label40' ? '<div class="tiny muted" style="margin-top:6px">كل ملصق صفحة لوحده، ٤٠×٢٠ مم بالظبط، من غير هوامش ولا تصغير — يطبع على XP-370B على ستوك New Stock.</div>' : ''}
   </div>
   <div class="card">
     <div class="row" style="gap:8px;margin-bottom:8px">
@@ -207,21 +216,39 @@ PAGES.qr = async function (view) {
   };
   view.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { S.app._cat_qr = b.dataset.cat; route(); });
   view.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { S.app._col_qr = b.dataset.col; route(); });
-  const printOne = list => printDocs(list.map(i => `<div class="pk pk-page" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:255mm;text-align:center">
+  const label40 = i => `<div class="pk lbl40">
+      <div class="q">${qrSvg(i.code) || ''}</div>
+      <div class="d">
+        <div class="code">${esc(i.code)}</div>
+        <div class="nm">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
+        <div class="pr">${money(i.wholesale_price)}</div>
+      </div>
+    </div>`;
+  const bigA4 = i => `<div class="pk pk-page" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:255mm;text-align:center">
       <div style="width:95mm;height:95mm">${qrSvg(i.code) || ''}</div>
       <div style="font-size:34pt;font-weight:800;margin-top:8mm;letter-spacing:2px">${esc(i.code)}</div>
       <div style="font-size:13pt;margin-top:4mm">${esc(i.name)}${i.colour ? ' — ' + esc(i.colour) : ''}</div>
       <div style="font-size:11pt;margin-top:2mm">${money(i.wholesale_price)}</div>
-    </div>`));
+    </div>`;
+  const printOne = list => size === 'label40'
+    ? printDocs(list.map(label40), { page: '40mm 20mm' })
+    : printDocs(list.map(bigA4));
+  view.querySelectorAll('[data-size]').forEach(b => b.onclick = () => {
+    S.app._qr_size = b.dataset.size;
+    try { localStorage.setItem('mk_qr_size', b.dataset.size); } catch (e) {}
+    route();
+  });
   document.getElementById('go').onclick = () => {
     if (!(rows || []).length) { bad('مفيش أصناف مطابقة'); return; }
+    if (size === 'sheet') { document.getElementById('go-sheet').click(); return; }
     printOne(rows);
   };
   view.querySelectorAll('[data-print-one]').forEach(b => b.onclick = () => {
     const it = rows[+b.dataset.printOne];
     if (it) printOne([it]);
   });
-  document.getElementById('go-sheet').onclick = () => {
+  const sheetBtn = document.getElementById('go-sheet') || document.createElement('button');
+  sheetBtn.onclick = () => {
     if (!(rows || []).length) { bad('مفيش أصناف مطابقة'); return; }
     const per = 24, pages = Math.ceil(rows.length / per);
     const out = [];
