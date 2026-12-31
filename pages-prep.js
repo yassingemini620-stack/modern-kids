@@ -240,15 +240,14 @@ PAGES.qr = async function (view) {
   });
   document.getElementById('go').onclick = () => {
     if (!(rows || []).length) { bad('مفيش أصناف مطابقة'); return; }
-    if (size === 'sheet') { document.getElementById('go-sheet').click(); return; }
+    if (size === 'sheet') { printSheet(); return; }
     printOne(rows);
   };
   view.querySelectorAll('[data-print-one]').forEach(b => b.onclick = () => {
     const it = rows[+b.dataset.printOne];
     if (it) printOne([it]);
   });
-  const sheetBtn = document.getElementById('go-sheet') || document.createElement('button');
-  sheetBtn.onclick = () => {
+  const printSheet = () => {
     if (!(rows || []).length) { bad('مفيش أصناف مطابقة'); return; }
     const per = 24, pages = Math.ceil(rows.length / per);
     const out = [];
@@ -264,4 +263,6 @@ PAGES.qr = async function (view) {
     }
     printDocs(out);
   };
+  const sheetBtn = document.getElementById('go-sheet');
+  if (sheetBtn) sheetBtn.onclick = printSheet;
 };
