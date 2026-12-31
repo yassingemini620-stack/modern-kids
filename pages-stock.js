@@ -263,6 +263,61 @@ function moveForm(item) {
 /* ---------------- inventory ---------------- */
 PAGES.inventory = (view, id) => (id === 'new' ? stockVoucher(view) : inventoryList(view));
 
+/* camera QR scan — reads the same payload the printed labels carry (the item code) */
+function qrScanModal(onCode) {
+  openModal(`<h3>مسح كود الصنف</h3>
+    <div class="tiny muted" style="margin-bottom:8px">وجّه كاميرا الموبايل على ملصق الـQR — نفس الملصق اللي بنطبعه، والكود مكتوب تحته.</div>
+    <video id="sc-v" playsinline muted style="width:100%;border-radius:10px;background:#000;max-height:58vh"></video>
+    <div id="sc-msg" class="tiny muted" style="margin-top:8px">بفتح الكاميرا…</div>
+    <div class="foot"><button class="btn ghost" id="sc-x">إلغاء</button></div>`, {
+    onMount(box) {
+      const v = box.querySelector('#sc-v');
+      const msg = box.querySelector('#sc-msg');
+      let stream = null, stopped = false;
+      const stop = () => {
+        stopped = true;
+        try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      };
+      box.querySelector('#sc-x').onclick = () => { stop(); closeModal(); };
+      const finish = code => { stop(); closeModal(); onCode(code); };
+      (async () => {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        } catch (e) {
+          msg.textContent = 'مش قادر أفتح الكاميرا — اسمح بالوصول للكاميرا من إعدادات المتصفح، أو اكتب الكود.';
+          return;
+        }
+        v.srcObject = stream;
+        try { await v.play(); } catch (e) { }
+        msg.textContent = 'وجّه الكاميرا على الملصق…';
+        let detector = null;
+        if ('BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; } }
+        const cv = document.createElement('canvas');
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        const tick = async () => {
+          if (stopped) return;
+          let val = null;
+          if (v.readyState >= 2) {
+            if (detector) { try { const c = await detector.detect(v); if (c && c.length) val = c[0].rawValue; } catch (e) { } }
+            if (!val && typeof jsQR === 'function' && v.videoWidth) {
+              cv.width = v.videoWidth; cv.height = v.videoHeight;
+              ctx.drawImage(v, 0, 0, cv.width, cv.height);
+              try {
+                const img = ctx.getImageData(0, 0, cv.width, cv.height);
+                const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+                if (r && r.data) val = r.data;
+              } catch (e) { }
+            }
+          }
+          if (val) { finish(String(val).trim()); return; }
+          setTimeout(tick, 300);
+        };
+        tick();
+      })();
+    }
+  });
+}
+
 /* one row per movement; edit/delete only for staff who may move stock */
 function moveRowsHtml(rows, labels, cls) {
   const may = can('inventory.move');
@@ -400,7 +455,10 @@ async function stockVoucher(view) {
     <div class="tbl-wrap"><table class="lines" id="vl"><thead>
       <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%" class="n">الكمية</th><th style="width:14%">التقسيم</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
-    <button class="btn ghost sm" id="v-add" style="margin-top:8px">+ سطر</button>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <button class="btn ghost sm" id="v-add">+ سطر</button>
+      <button class="btn sm" id="v-scan">📷 مسح الكود بالكاميرا</button>
+    </div>
     <button class="btn wide" id="v-save" style="margin-top:12px">حفظ وطباعة الإذن</button>
   </div>`;
   const lines = [{ code: '', name: '', qty: 1, grade: 'سري' }];
@@ -429,6 +487,18 @@ async function stockVoucher(view) {
   const vpick = bindCustomerPicker({ prefix: 'vck' });
   const party = () => (vpick.current() ? vpick.current().name : '');
   document.getElementById('v-add').onclick = () => { lines.push({ code: '', name: '', qty: 1, grade: 'سري' }); draw(); };
+  document.getElementById('v-scan').onclick = () => qrScanModal(code => {
+    const c = String(code || '').trim();
+    const it = map[c] || (items || []).find(x => String(x.code).trim() === c);
+    if (!it) { bad('الكود ' + c + ' مش موجود في الأصناف — امسح ملصق تاني أو أضف الصنف الأول'); return; }
+    let idx = lines.findIndex(l => !l.code);
+    if (idx < 0) { lines.push({ code: '', name: '', qty: 1, grade: 'سري' }); idx = lines.length - 1; }
+    lines[idx] = { code: it.code, name: it.name + (it.colour ? ' — ' + it.colour : ''), qty: lines[idx].qty || 1, grade: lines[idx].grade || 'سري' };
+    draw();
+    const inp = tb.querySelector('tr[data-i="' + idx + '"] input[data-f="qty"]');
+    if (inp) { inp.focus(); if (inp.select) inp.select(); }
+    ok('تم مسح ' + it.code + ' — اكتب الكمية بس');
+  });
   document.getElementById('v-save').onclick = async () => {
     const use = lines.filter(l => (l.code || l.name) && Number(l.qty) > 0);
     if (!use.length) { bad('أضف صنفًا'); return; }
