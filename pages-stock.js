@@ -386,20 +386,41 @@ async function inventoryList(view) {
 }
 
 /* edit or delete one movement, with the item's balance recomputed from its movements afterwards */
-function stockMoveDelete(r, labels) {
+async function stockMoveDelete(r, labels) {
   if (!r) return;
-  const name = (labels && labels[r.kind]) || r.kind;
-  const ref = r.ref_type === 'transfer' ? 'نقل تقسيم' : name;
+  const typeName = r.ref_type === 'transfer' ? 'نقل تقسيم' : ((labels && labels[r.kind]) || r.kind);
+  const qty = nf(Math.abs(Number(r.qty || 0)), 0);
+  const item = (r.item_code || '') + ' ' + (r.item_name || '');
+  let tail = '';
+  /* name the document it belongs to, and say what deleting it costs */
+  try {
+    if (r.ref_type === 'invoice' && r.ref_id) {
+      const inv = (await sel('invoices', 'select=number,kind&id=eq.' + enc(r.ref_id)))[0];
+      const doc = inv && inv.kind === 'return' ? 'مرتجع' : 'فاتورة';
+      const num = inv && inv.number ? inv.number : '';
+      tail = ' — الحركة دي متسجلة على ' + doc + (num ? ' رقم ' + num : '') +
+        '. لو حذفتها، ' + doc + ' هيفضل زي ما هو وبيقول إن البضاعة اتحركت، لكن المخزون هيرجع ' +
+        (Number(r.qty) >= 0 ? 'يزيد ' : 'يقل ') + qty + ' قطعة.';
+    } else if (r.ref_type === 'order' && r.ref_id) {
+      const ord = (await sel('orders', 'select=number&id=eq.' + enc(r.ref_id)))[0];
+      tail = ' — الحركة دي متسجلة على طلب' + (ord && ord.number ? ' رقم ' + ord.number : '') +
+        '. الطلب هيفضل زي ما هو، والمخزون بس هو اللي هيتعدل بـ ' + qty + ' قطعة.';
+    } else if (r.ref_type === 'voucher') {
+      tail = ' — الحركة دي متسجلة على إذن مطبوع. الإذن الورق مش هيتغير، والمخزون هيتعدل بـ ' + qty + ' قطعة.';
+    } else if (r.ref_type === 'opening') {
+      tail = ' — دي حركة رصيد افتتاحي للصنف. لو حذفتها المخزون هينقص ' + qty + ' قطعة من غير أي مستند يفسر الفرق.';
+    }
+  } catch (e) { tail = ''; }
   confirmBox('حذف حركة مخزن',
-    'هتحذف حركة «' + ref + '» بمقدار ' + nf(r.qty, 0) + ' للصنف ' + (r.item_code || '') + ' ' + (r.item_name || '') +
-    (r.ref_type && ['invoice', 'voucher'].includes(r.ref_type) ? ' — الحركة دي مربوطة بـ ' + (r.ref_type === 'invoice' ? 'فاتورة' : 'إذن') + (r.ref_id ? '' : '') : '') +
-    '. رصيد الصنف هيتحسب من جديد بعد الحذف.', async () => {
-    try {
-      const res = await rpc('api_stock_move_delete', { p_id: r.id });
-      if (!res || !res.ok) { err('الحذف فشل'); return; }
-      ok('تم الحذف — الرصيد بقى ' + nf(res.stock, 0)); route();
-    } catch (e) { err(e); }
-  }, 'احذف');
+    'هتحذف حركة «' + typeName + '» بمقدار ' + qty + ' للصنف ' + item + '.' + tail +
+    ' رصيد الصنف هيتحسب من جديد بعد الحذف.',
+    async () => {
+      try {
+        const res = await rpc('api_stock_move_delete', { p_id: r.id });
+        if (!res || !res.ok) { err('الحذف فشل'); return; }
+        ok('تم الحذف — الرصيد بقى ' + nf(res.stock, 0)); route();
+      } catch (e) { err(e); }
+    }, 'احذف');
 }
 
 function stockMoveEdit(r) {
