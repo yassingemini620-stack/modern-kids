@@ -330,7 +330,7 @@ function voucherHTML(v) {
       <td class="c">نوع الحركة : <b>${esc(v.kindLabel || '')}</b></td>
       <td class="l">التاريخ : <b>${fmtDateAr(v.date)}</b></td>
     </tr><tr><td class="r">ملاحظات : ${esc(v.note || '')}</td><td class="c">المسؤول : ${esc(v.staff || '')}</td><td class="l"></td></tr></table>
-    <table class="pk-vt"><tr><th style="width:8mm">م</th><th style="width:26mm">الكود</th><th>الصنف</th><th style="width:20mm">التقسيم</th><th style="width:18mm">الكمية</th></tr>
+    <table class="pk-vt"><tr><th style="width:8mm">م</th><th style="width:26mm">الكود</th><th>الصنف</th><th style="width:20mm">النوع</th><th style="width:18mm">الكمية</th></tr>
     ${rows}
     <tr><td colspan="4" class="desc"><b>إجمالي القطع</b></td><td class="n"><b>${nf(qty, 0)}</b></td></tr></table>
     <div class="pk-sign"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
