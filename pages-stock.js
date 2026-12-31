@@ -389,26 +389,29 @@ async function inventoryList(view) {
 async function stockMoveDelete(r, labels) {
   if (!r) return;
   const typeName = r.ref_type === 'transfer' ? 'نقل تقسيم' : ((labels && labels[r.kind]) || r.kind);
-  const qty = nf(Math.abs(Number(r.qty || 0)), 0);
+  const n = Math.abs(Number(r.qty || 0));
+  const qty = nf(n, 0);
+  const pieces = (n >= 3 && n <= 10) ? 'قطع' : 'قطعة';
   const item = (r.item_code || '') + ' ' + (r.item_name || '');
+  const up = Number(r.qty) >= 0 ? 'يزيد' : 'يقل';
   let tail = '';
   /* name the document it belongs to, and say what deleting it costs */
   try {
     if (r.ref_type === 'invoice') {
       const inv = r.ref_id ? (await sel('invoices', 'select=number,kind&id=eq.' + enc(r.ref_id)))[0] : null;
-      const doc = inv && inv.kind === 'return' ? 'مرتجع' : 'فاتورة';
-      const num = inv && inv.number ? inv.number : '';
-      tail = ' — الحركة دي متسجلة على ' + doc + (num ? ' رقم ' + num : '') +
-        '. لو حذفتها، ' + doc + ' هيفضل زي ما هو وبيقول إن البضاعة اتحركت، لكن المخزون هيرجع ' +
-        (Number(r.qty) >= 0 ? 'يزيد ' : 'يقل ') + qty + ' قطعة.';
+      const isReturn = !!(inv && inv.kind === 'return');
+      const num = inv && inv.number ? ' رقم ' + inv.number : '';
+      tail = isReturn
+        ? ' — الحركة دي متسجلة على مرتجع' + num + '. لو حذفتها، المرتجع هيفضل زي ما هو وبيقول إن البضاعة رجعت، لكن المخزون هيتعدل بـ ' + qty + ' ' + pieces + '.'
+        : ' — الحركة دي متسجلة على فاتورة' + num + '. لو حذفتها، الفاتورة هتفضل زي ما هي وبتقول إن البضاعة اتباعت، لكن المخزون هيرجع ' + up + ' ' + qty + ' ' + pieces + '.';
     } else if (r.ref_type === 'order') {
       const ord = r.ref_id ? (await sel('orders', 'select=order_no&id=eq.' + enc(r.ref_id)))[0] : null;
-      tail = ' — الحركة دي متسجلة على طلب' + (ord && ord.order_no ? ' رقم ' + ord.order_no : '') +
-        '. الطلب هيفضل زي ما هو، والمخزون بس هو اللي هيتعدل بـ ' + qty + ' قطعة.';
+      const num = ord && ord.order_no ? ' رقم ' + ord.order_no : '';
+      tail = ' — الحركة دي متسجلة على طلب' + num + '. الطلب هيفضل زي ما هو، والمخزون بس هو اللي هيتعدل بـ ' + qty + ' ' + pieces + '.';
     } else if (r.ref_type === 'voucher') {
-      tail = ' — الحركة دي متسجلة على إذن مطبوع. الإذن الورق مش هيتغير، والمخزون هيتعدل بـ ' + qty + ' قطعة.';
+      tail = ' — الحركة دي متسجلة على إذن مطبوع. الإذن الورق مش هيتغير، والمخزون هيتعدل بـ ' + qty + ' ' + pieces + '.';
     } else if (r.ref_type === 'opening') {
-      tail = ' — دي حركة رصيد افتتاحي للصنف. لو حذفتها المخزون هينقص ' + qty + ' قطعة من غير أي مستند يفسر الفرق.';
+      tail = ' — دي حركة رصيد افتتاحي للصنف. لو حذفتها المخزون هينقص ' + qty + ' ' + pieces + ' من غير أي مستند يفسر الفرق.';
     }
   } catch (e) { tail = ''; }
   confirmBox('حذف حركة مخزن',
