@@ -283,13 +283,16 @@ async function inventoryList(view) {
     ${Object.entries(labels).map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
   </div>
   <div id="mv-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>التاريخ</th><th>الصنف</th><th class="n">الحركة</th><th class="n">الكمية</th><th>ملاحظات</th></tr>
+    <tr><th>التاريخ</th><th>الصنف</th><th class="n">الحركة</th><th class="n">الكمية</th><th>ملاحظات</th>${can('inventory.move') ? '<th></th>' : ''}</tr>
     ${(rows || []).map(r => `<tr>
       <td class="tiny">${fmtDate(r.moved_at)}</td>
       <td>${esc(r.item_name || '—')}<div class="tiny muted">${esc(r.item_code || '')} ${esc(r.colour || '')}</div></td>
       <td><span class="pill ${r.ref_type === 'transfer' ? 'b' : (cls[r.kind] || 'm')}">${r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind)}</span></td>
       <td class="n">${nf(r.qty, 0)}</td>
-      <td class="tiny muted">${esc(r.note || '')}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا حركات بعد</div></td></tr>'}
+      <td class="tiny muted">${esc(r.note || '')}</td>
+      ${can('inventory.move') ? `<td class="row" style="gap:4px;white-space:nowrap">
+        <button class="btn sm ghost" data-mvedit="${r.id}">تعديل</button>
+        <button class="btn sm ghost" data-mvdel="${r.id}" style="color:#c0392b">حذف</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="${can('inventory.move') ? 6 : 5}"><div class="empty">لا حركات بعد</div></td></tr>'}
   </table></div></div></div>`;
   bindTA(Object.assign({}, TA.stock));
   const pm = document.getElementById('pr-mv');
@@ -302,6 +305,67 @@ async function inventoryList(view) {
       r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind), nf(r.qty, 0)])
   })]);
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.app._invFilter = b.dataset.f; route(); });
+  const byId = {};
+  (rows || []).forEach(r => byId[r.id] = r);
+  view.querySelectorAll('[data-mvedit]').forEach(b => b.onclick = () => stockMoveEdit(byId[b.dataset.mvedit]));
+  view.querySelectorAll('[data-mvdel]').forEach(b => b.onclick = () => stockMoveDelete(byId[b.dataset.mvdel], labels));
+}
+
+/* edit or delete one movement, with the item's balance recomputed from its movements afterwards */
+function stockMoveDelete(r, labels) {
+  if (!r) return;
+  const name = (labels && labels[r.kind]) || r.kind;
+  const ref = r.ref_type === 'transfer' ? 'نقل تقسيم' : name;
+  confirmBox('حذف حركة مخزن',
+    'هتحذف حركة «' + ref + '» بمقدار ' + nf(r.qty, 0) + ' للصنف ' + (r.item_code || '') + ' ' + (r.item_name || '') +
+    (r.ref_type && ['invoice', 'voucher'].includes(r.ref_type) ? ' — الحركة دي مربوطة بـ ' + (r.ref_type === 'invoice' ? 'فاتورة' : 'إذن') + (r.ref_id ? '' : '') : '') +
+    '. رصيد الصنف هيتحسب من جديد بعد الحذف.', async () => {
+    try {
+      const res = await rpc('api_stock_move_delete', { p_id: r.id });
+      if (!res || !res.ok) { err('الحذف فشل'); return; }
+      ok('تم الحذف — الرصيد بقى ' + nf(res.stock, 0)); route();
+    } catch (e) { err(e); }
+  }, 'احذف');
+}
+
+function stockMoveEdit(r) {
+  if (!r) return;
+  const isTransfer = r.ref_type === 'transfer';
+  const kinds = [['in', 'وارد'], ['out', 'منصرف'], ['return', 'مرتجع'], ['defect', 'ديفو'], ['breakage', 'كسر'], ['adjust', 'تسوية']];
+  openModal(`
+    <h3>تعديل حركة — ${esc(r.item_code || '')} ${esc(r.item_name || '')}</h3>
+    <div class="tiny muted" style="margin-bottom:8px">${isTransfer ? 'حركة نقل بين تقسيمين' : 'تعديل الحركة نفسها، مش عكسها وحركة جديدة'}</div>
+    ${isTransfer ? '' : `<div class="grid g2">
+      <div class="field"><label>نوع الحركة</label><select class="inp" id="m-kind">
+        ${kinds.map(([k, l]) => `<option value="${k}" ${r.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label>التقسيم</label><select class="inp" id="m-grade">
+        ${['سري', 'ديفو', 'كسر'].map(g => `<option ${r.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+    </div>`}
+    <div class="grid g2">
+      <div class="field"><label>الكمية</label><input class="inp" id="m-qty" inputmode="decimal" value="${Number(r.qty || 0)}"></div>
+      <div class="field"><label>التاريخ</label><input class="inp" id="m-date" inputmode="numeric" value="${fmtDate(r.moved_at)}"></div>
+    </div>
+    <div class="field"><label>ملاحظات</label><input class="inp" id="m-note" value="${esc(r.note || '')}"></div>
+    <div class="foot"><button class="btn ghost" id="f-cancel">إلغاء</button><button class="btn" id="f-save">حفظ التعديل</button></div>`, {
+    onMount(box) {
+      box.querySelector('#f-cancel').onclick = closeModal;
+      box.querySelector('#f-save').onclick = async () => {
+        const qty = Number(box.querySelector('#m-qty').value || 0);
+        if (!qty) { bad('اكتب الكمية'); return; }
+        const d = dISO(box.querySelector('#m-date').value);
+        if (!d) { bad('التاريخ بصيغة يوم/شهر/سنة'); return; }
+        const p = { id: r.id, qty, note: box.querySelector('#m-note').value.trim(), moved_at: d + 'T12:00:00' };
+        const k = box.querySelector('#m-kind'), g = box.querySelector('#m-grade');
+        if (k) p.kind = k.value;
+        if (g) p.grade = g.value;
+        try {
+          const res = await rpc('api_stock_move_save', { p });
+          if (!res || !res.ok) { err('التعديل فشل'); return; }
+          closeModal(); ok('تم التعديل — الرصيد بقى ' + nf(res.stock, 0)); route();
+        } catch (e) { err(e); }
+      };
+    }
+  });
 }
 
 async function stockVoucher(view) {
