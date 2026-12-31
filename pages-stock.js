@@ -402,8 +402,8 @@ async function stockMoveDelete(r, labels) {
         '. لو حذفتها، ' + doc + ' هيفضل زي ما هو وبيقول إن البضاعة اتحركت، لكن المخزون هيرجع ' +
         (Number(r.qty) >= 0 ? 'يزيد ' : 'يقل ') + qty + ' قطعة.';
     } else if (r.ref_type === 'order' && r.ref_id) {
-      const ord = (await sel('orders', 'select=number&id=eq.' + enc(r.ref_id)))[0];
-      tail = ' — الحركة دي متسجلة على طلب' + (ord && ord.number ? ' رقم ' + ord.number : '') +
+      const ord = (await sel('orders', 'select=order_no&id=eq.' + enc(r.ref_id)))[0];
+      tail = ' — الحركة دي متسجلة على طلب' + (ord && ord.order_no ? ' رقم ' + ord.order_no : '') +
         '. الطلب هيفضل زي ما هو، والمخزون بس هو اللي هيتعدل بـ ' + qty + ' قطعة.';
     } else if (r.ref_type === 'voucher') {
       tail = ' — الحركة دي متسجلة على إذن مطبوع. الإذن الورق مش هيتغير، والمخزون هيتعدل بـ ' + qty + ' قطعة.';
