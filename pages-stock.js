@@ -446,7 +446,7 @@ function stockMoveEdit(r) {
     ${isTransfer ? '' : `<div class="grid g2">
       <div class="field"><label>نوع الحركة</label><select class="inp" id="m-kind">
         ${kinds.map(([k, l]) => `<option value="${k}" ${r.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="field"><label>التقسيم</label><select class="inp" id="m-grade">
+      <div class="field"><label>النوع</label><select class="inp" id="m-grade">
         ${['سري', 'ديفو', 'كسر'].map(g => `<option ${r.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
     </div>`}
     <div class="grid g2">
