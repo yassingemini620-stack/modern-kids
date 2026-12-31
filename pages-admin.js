@@ -657,18 +657,26 @@ function staffForm(s) {
         if (!name) { bad('الاسم مطلوب'); return; }
         if (!s && !/^\d{4}$/.test(pin)) { bad('كلمة السر ٤ أرقام'); return; }
         if (pin && !/^\d{4}$/.test(pin)) { bad('كلمة السر ٤ أرقام'); return; }
-        try {
-          const r = await rpc('api_save_staff', {
-            p: {
-              id: st.id || '', name, pin, job_title: box.querySelector('#s-job').value.trim(),
-              phone: box.querySelector('#s-phone').value.trim(),
-              is_admin: box.querySelector('#s-admin').checked,
-              active: box.querySelector('#s-active').checked
-            }
-          });
-          closeModal(); ok('تم الحفظ');
-          if (st.id) route(); else location.hash = '#/staff/' + r.id;
-        } catch (e) { err(e); }
+        const doSave = async () => {
+          try {
+            const r = await rpc('api_save_staff', {
+              p: {
+                id: st.id || '', name, pin, job_title: box.querySelector('#s-job').value.trim(),
+                phone: box.querySelector('#s-phone').value.trim(),
+                is_admin: box.querySelector('#s-admin').checked,
+                active: box.querySelector('#s-active').checked
+              }
+            });
+            closeModal(); ok('تم الحفظ');
+            if (st.id) route(); else location.hash = '#/staff/' + r.id;
+          } catch (e) { err(e); }
+        };
+        /* changing an existing passcode is not silent any more */
+        if (st.id && pin) {
+          confirmBox('تغيير كلمة السر', 'هتغيّر كلمة سر «' + name + '». متأكد؟', doSave, 'غيّرها');
+        } else {
+          doSave();
+        }
       };
     }
   });
