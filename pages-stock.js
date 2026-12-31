@@ -394,15 +394,15 @@ async function stockMoveDelete(r, labels) {
   let tail = '';
   /* name the document it belongs to, and say what deleting it costs */
   try {
-    if (r.ref_type === 'invoice' && r.ref_id) {
-      const inv = (await sel('invoices', 'select=number,kind&id=eq.' + enc(r.ref_id)))[0];
+    if (r.ref_type === 'invoice') {
+      const inv = r.ref_id ? (await sel('invoices', 'select=number,kind&id=eq.' + enc(r.ref_id)))[0] : null;
       const doc = inv && inv.kind === 'return' ? 'مرتجع' : 'فاتورة';
       const num = inv && inv.number ? inv.number : '';
       tail = ' — الحركة دي متسجلة على ' + doc + (num ? ' رقم ' + num : '') +
         '. لو حذفتها، ' + doc + ' هيفضل زي ما هو وبيقول إن البضاعة اتحركت، لكن المخزون هيرجع ' +
         (Number(r.qty) >= 0 ? 'يزيد ' : 'يقل ') + qty + ' قطعة.';
-    } else if (r.ref_type === 'order' && r.ref_id) {
-      const ord = (await sel('orders', 'select=order_no&id=eq.' + enc(r.ref_id)))[0];
+    } else if (r.ref_type === 'order') {
+      const ord = r.ref_id ? (await sel('orders', 'select=order_no&id=eq.' + enc(r.ref_id)))[0] : null;
       tail = ' — الحركة دي متسجلة على طلب' + (ord && ord.order_no ? ' رقم ' + ord.order_no : '') +
         '. الطلب هيفضل زي ما هو، والمخزون بس هو اللي هيتعدل بـ ' + qty + ' قطعة.';
     } else if (r.ref_type === 'voucher') {
