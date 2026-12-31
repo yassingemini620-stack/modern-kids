@@ -338,9 +338,24 @@ function voucherHTML(v) {
   </div>`;
 }
 
-function printDocs(htmls) {
+const LABEL_CSS = `
+@page lbl{size:40mm 20mm;margin:0}
+.lbl40{width:40mm;height:20mm;padding:0!important;display:flex;align-items:center;gap:1.2mm;overflow:hidden;page-break-after:always}
+.lbl40:last-child{page-break-after:auto}
+.lbl40 .q{width:18mm;height:18mm;flex:0 0 18mm}
+.lbl40 .q svg{width:100%;height:100%;display:block}
+.lbl40 .d{flex:1;min-width:0;text-align:right;direction:rtl}
+.lbl40 .code{font-size:9pt;font-weight:800;line-height:1.05;letter-spacing:.2px}
+.lbl40 .nm{font-size:5pt;line-height:1.15;max-height:5.6mm;overflow:hidden;color:#222}
+.lbl40 .pr{font-size:5.6pt;font-weight:700;margin-top:.4mm}
+`;
+
+function printDocs(htmls, opts) {
   const area = document.getElementById('print-area');
-  area.innerHTML = `<style>${PRINT_CSS}${PAIR_CSS}</style>` + htmls.join('');
+  const page = opts && opts.page
+    ? `<style>@media print{html,body{margin:0!important;padding:0!important}@page{size:${opts.page};margin:0!important}}</style>`
+    : '';
+  area.innerHTML = page + `<style>${PRINT_CSS}${PAIR_CSS}${LABEL_CSS}</style>` + htmls.join('');
   setTimeout(() => { window.print(); }, 60);
 }
 window.addEventListener('afterprint', () => { document.getElementById('print-area').innerHTML = ''; });
