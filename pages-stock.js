@@ -263,6 +263,29 @@ function moveForm(item) {
 /* ---------------- inventory ---------------- */
 PAGES.inventory = (view, id) => (id === 'new' ? stockVoucher(view) : inventoryList(view));
 
+/* one row per movement; edit/delete only for staff who may move stock */
+function moveRowsHtml(rows, labels, cls) {
+  const may = can('inventory.move');
+  const list = rows || [];
+  if (!list.length) return '<tr><td colspan="' + (may ? 6 : 5) + '"><div class="empty">لا حركات بعد</div></td></tr>';
+  return list.map(function (r) {
+    const kindTxt = r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind);
+    const pillCls = r.ref_type === 'transfer' ? 'b' : (cls[r.kind] || 'm');
+    const act = may
+      ? '<td class="row" style="gap:4px;white-space:nowrap">' +
+        '<button class="btn sm ghost" data-mvedit="' + r.id + '">تعديل</button>' +
+        '<button class="btn sm ghost" data-mvdel="' + r.id + '" style="color:#c0392b">حذف</button></td>'
+      : '';
+    return '<tr>' +
+      '<td class="tiny">' + fmtDate(r.moved_at) + '</td>' +
+      '<td>' + esc(r.item_name || '—') + '<div class="tiny muted">' + esc(r.item_code || '') + ' ' + esc(r.colour || '') + '</div></td>' +
+      '<td><span class="pill ' + pillCls + '">' + kindTxt + '</span></td>' +
+      '<td class="n">' + nf(r.qty, 0) + '</td>' +
+      '<td class="tiny muted">' + esc(r.note || '') + '</td>' +
+      act + '</tr>';
+  }).join('');
+}
+
 async function inventoryList(view) {
   const f = S.app._invFilter || '';
   const q = S.app._q_inv || '';
@@ -284,15 +307,7 @@ async function inventoryList(view) {
   </div>
   <div id="mv-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
     <tr><th>التاريخ</th><th>الصنف</th><th class="n">الحركة</th><th class="n">الكمية</th><th>ملاحظات</th>${can('inventory.move') ? '<th></th>' : ''}</tr>
-    ${(rows || []).map(r => `<tr>
-      <td class="tiny">${fmtDate(r.moved_at)}</td>
-      <td>${esc(r.item_name || '—')}<div class="tiny muted">${esc(r.item_code || '')} ${esc(r.colour || '')}</div></td>
-      <td><span class="pill ${r.ref_type === 'transfer' ? 'b' : (cls[r.kind] || 'm')}">${r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind)}</span></td>
-      <td class="n">${nf(r.qty, 0)}</td>
-      <td class="tiny muted">${esc(r.note || '')}</td>
-      ${can('inventory.move') ? `<td class="row" style="gap:4px;white-space:nowrap">
-        <button class="btn sm ghost" data-mvedit="${r.id}">تعديل</button>
-        <button class="btn sm ghost" data-mvdel="${r.id}" style="color:#c0392b">حذف</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="${can('inventory.move') ? 6 : 5}"><div class="empty">لا حركات بعد</div></td></tr>'}
+    ${moveRowsHtml(rows, labels, cls)}
   </table></div></div></div>`;
   bindTA(Object.assign({}, TA.stock));
   const pm = document.getElementById('pr-mv');
