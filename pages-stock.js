@@ -350,9 +350,11 @@ async function inventoryList(view) {
   const rows = q ? await sel(path + '&limit=50') : await selAll(path);
   const labels = { in: 'وارد', out: 'منصرف', return: 'مرتجع', defect: 'ديفو', breakage: 'كسر', adjust: 'تسوية' };
   const cls = { in: 'g', out: 'b', return: 'o', defect: 'r', breakage: 'r', adjust: 'm' };
+  const KL0 = { in: 'وارد', out: 'منصرف', return: 'مرتجع' };
+  const openKind = KL0[f] ? f : '';
   view.innerHTML = `
   <div class="page-title">المخزن
-    <div class="sp">${can('inventory.move') ? '<a class="btn" href="#/inventory/new">+ إذن صرف</a>' : ''}</div>
+    <div class="sp">${can('inventory.move') ? `<a class="btn" href="#/inventory/new" id="v-open" data-k="${openKind}">+ ${openKind ? 'إذن ' + KL0[openKind] : 'حركة مخزن'}</a>` : ''}</div>
   </div>
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-mv">طباعة الحركة</button></div>
   ${taHTML('ta-mv', 'ta-mv-res', 'ابحث بكود الصنف أو اسمه أو الملاحظة', q)}
@@ -365,6 +367,8 @@ async function inventoryList(view) {
     ${moveRowsHtml(rows, labels, cls)}
   </table></div></div></div>`;
   bindTA(Object.assign({}, TA.stock));
+  const vOpen = document.getElementById('v-open');
+  if (vOpen) vOpen.onclick = () => { S.app._v_kind = vOpen.dataset.k || ''; };
   const pm = document.getElementById('pr-mv');
   if (pm) pm.onclick = () => printDocs([docHTML({
     title: 'حركة المخزن' + (f ? ' — ' + (labels[f] || '') : ''),
@@ -403,7 +407,7 @@ function stockMoveEdit(r) {
   const isTransfer = r.ref_type === 'transfer';
   const kinds = [['in', 'وارد'], ['out', 'منصرف'], ['return', 'مرتجع'], ['defect', 'ديفو'], ['breakage', 'كسر'], ['adjust', 'تسوية']];
   openModal(`
-    <h3>تعديل حركة — ${esc(r.item_code || '')} ${esc(r.item_name || '')}</h3>
+    <h3>تعديل حركة ${r.ref_type === 'transfer' ? 'نقل تقسيم' : ({ in: 'وارد', out: 'منصرف', return: 'مرتجع', defect: 'ديفو', breakage: 'كسر', adjust: 'تسوية' }[r.kind] || '')} — ${esc(r.item_code || '')} ${esc(r.item_name || '')}</h3>
     <div class="tiny muted" style="margin-bottom:8px">${isTransfer ? 'حركة نقل بين تقسيمين' : 'تعديل الحركة نفسها، مش عكسها وحركة جديدة'}</div>
     ${isTransfer ? '' : `<div class="grid g2">
       <div class="field"><label>نوع الحركة</label><select class="inp" id="m-kind">
@@ -442,13 +446,14 @@ async function stockVoucher(view) {
   if (!can('inventory.move')) { view.innerHTML = '<div class="empty">لا تملك صلاحية</div>'; return; }
   const items = await itemsList('');
   view.innerHTML = `
-  <div class="page-title">إذن صرف
+  <div class="page-title" id="v-title">إذن منصرف
     <div class="sp"><a class="btn ghost" href="#/inventory">رجوع</a></div>
   </div>
   <div class="card">
     <div class="grid g2">
       <div class="field"><label>نوع الحركة</label><select class="inp" id="v-kind">
-        <option value="out">منصرف</option><option value="in">وارد</option><option value="return">مرتجع</option></select></div>
+        ${[['out', 'منصرف'], ['in', 'وارد'], ['return', 'مرتجع']].map(([k, l]) =>
+          `<option value="${k}" ${(S.app._v_kind || 'out') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label>التاريخ</label><input type="text" class="inp" id="v-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
     </div>
     ${customerPickerHTML('vck', 'الجهة / العميل')}
@@ -459,8 +464,17 @@ async function stockVoucher(view) {
       <button class="btn ghost sm" id="v-add">+ سطر</button>
       <button class="btn sm" id="v-scan">📷 مسح الكود بالكاميرا</button>
     </div>
-    <button class="btn wide" id="v-save" style="margin-top:12px">حفظ وطباعة الإذن</button>
+    <button class="btn wide" id="v-save" style="margin-top:12px">حفظ وطباعة إذن منصرف</button>
   </div>`;
+  const KL = { in: 'وارد', out: 'منصرف', return: 'مرتجع' };
+  const kindSel = document.getElementById('v-kind');
+  const syncKind = () => {
+    const lab = KL[kindSel.value] || 'حركة';
+    const t = document.getElementById('v-title'); if (t) t.textContent = 'إذن ' + lab;
+    const b = document.getElementById('v-save'); if (b) b.textContent = 'حفظ وطباعة إذن ' + lab;
+  };
+  kindSel.onchange = syncKind;
+  syncKind();
   const lines = [{ code: '', name: '', qty: 1, grade: 'سري' }];
   const tb = view.querySelector('#vl tbody');
   const map = {}; items.forEach(i => map[i.code] = i);
@@ -522,7 +536,7 @@ async function stockVoucher(view) {
         lines: use.map(l => ({ item_code: l.code, item_desc: l.name, grade: l.grade, qty: l.qty }))
       });
       printDocs([html]);
-      ok('تم حفظ الحركة');
+      ok('تم حفظ إذن ' + (KL[kind] || 'حركة'));
       btn.disabled = false;
       setTimeout(() => location.hash = '#/inventory', 400);
     } catch (e) { err(e); btn.disabled = false; }
