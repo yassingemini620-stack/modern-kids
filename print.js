@@ -339,7 +339,6 @@ function voucherHTML(v) {
 }
 
 const LABEL_CSS = `
-@page lbl{size:40mm 20mm;margin:0}
 .lbl40{width:40mm;height:20mm;padding:0!important;display:flex;align-items:center;gap:1.2mm;overflow:hidden;page-break-after:always}
 .lbl40:last-child{page-break-after:auto}
 .lbl40 .q{width:18mm;height:18mm;flex:0 0 18mm}
