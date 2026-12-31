@@ -322,7 +322,7 @@ function qrScanModal(onCode) {
 function moveRowsHtml(rows, labels, cls) {
   const may = can('inventory.move');
   const list = rows || [];
-  if (!list.length) return '<tr><td colspan="' + (may ? 6 : 5) + '"><div class="empty">لا حركات بعد</div></td></tr>';
+  if (!list.length) return '<tr><td colspan="' + (may ? 7 : 6) + '"><div class="empty">لا حركات بعد</div></td></tr>';
   return list.map(function (r) {
     const kindTxt = r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind);
     const pillCls = r.ref_type === 'transfer' ? 'b' : (cls[r.kind] || 'm');
@@ -335,6 +335,7 @@ function moveRowsHtml(rows, labels, cls) {
       '<td class="tiny">' + fmtDate(r.moved_at) + '</td>' +
       '<td>' + esc(r.item_name || '—') + '<div class="tiny muted">' + esc(r.item_code || '') + ' ' + esc(r.colour || '') + '</div></td>' +
       '<td><span class="pill ' + pillCls + '">' + kindTxt + '</span></td>' +
+      '<td class="tiny">' + (r.ref_type === 'transfer' ? esc((r.from_grade || '') + ' ← ' + (r.to_grade || '')) : esc(r.grade || '—')) + '</td>' +
       '<td class="n">' + nf(r.qty, 0) + '</td>' +
       '<td class="tiny muted">' + esc(r.note || '') + '</td>' +
       act + '</tr>';
@@ -343,9 +344,11 @@ function moveRowsHtml(rows, labels, cls) {
 
 async function inventoryList(view) {
   const f = S.app._invFilter || '';
+  const g = S.app._invGrade || '';
   const q = S.app._q_inv || '';
   let path = 'v_stock_moves_list?select=*&order=moved_at.desc';
   if (f) path += '&kind=eq.' + f;
+  if (g) path += '&grade=eq.' + enc(g);
   if (q) path += `&or=(item_code.ilike.*${enc(q)}*,item_name.ilike.*${enc(q)}*,colour.ilike.*${enc(q)}*,note.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*)`;
   const rows = q ? await sel(path + '&limit=50') : await selAll(path);
   const labels = { in: 'وارد', out: 'منصرف', return: 'مرتجع', defect: 'ديفو', breakage: 'كسر', adjust: 'تسوية' };
@@ -358,12 +361,18 @@ async function inventoryList(view) {
   </div>
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-mv">طباعة الحركة</button></div>
   ${taHTML('ta-mv', 'ta-mv-res', 'ابحث بكود الصنف أو اسمه أو الملاحظة', q)}
-  <div class="row" style="margin-bottom:10px">
+  <div class="row" style="margin-bottom:6px">
+    <span class="tiny muted" style="align-self:center;min-width:46px">الحركة</span>
     <button class="btn sm ${!f ? '' : 'ghost'}" data-f="">الكل</button>
-    ${Object.entries(labels).map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}</button>`).join('')}
+    ${['in', 'out', 'return', 'adjust'].map(k => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${labels[k]}</button>`).join('')}
+  </div>
+  <div class="row" style="margin-bottom:10px">
+    <span class="tiny muted" style="align-self:center;min-width:46px">النوع</span>
+    <button class="btn sm ${!g ? '' : 'ghost'}" data-g="">الكل</button>
+    ${['سري', 'ديفو', 'كسر'].map(x => `<button class="btn sm ${g === x ? '' : 'ghost'}" data-g="${x}">${x}</button>`).join('')}
   </div>
   <div id="mv-list"><div class="card" style="padding:0;overflow:hidden"><div class="tbl-wrap"><table class="tbl">
-    <tr><th>التاريخ</th><th>الصنف</th><th class="n">الحركة</th><th class="n">الكمية</th><th>ملاحظات</th>${can('inventory.move') ? '<th></th>' : ''}</tr>
+    <tr><th>التاريخ</th><th>الصنف</th><th class="n">الحركة</th><th>النوع</th><th class="n">الكمية</th><th>ملاحظات</th>${can('inventory.move') ? '<th></th>' : ''}</tr>
     ${moveRowsHtml(rows, labels, cls)}
   </table></div></div></div>`;
   bindTA(Object.assign({}, TA.stock));
@@ -379,6 +388,7 @@ async function inventoryList(view) {
       r.ref_type === 'transfer' ? 'نقل تقسيم' : (labels[r.kind] || r.kind), nf(r.qty, 0)])
   })]);
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.app._invFilter = b.dataset.f; route(); });
+  view.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { S.app._invGrade = b.dataset.g; route(); });
   const byId = {};
   (rows || []).forEach(r => byId[r.id] = r);
   view.querySelectorAll('[data-mvedit]').forEach(b => b.onclick = () => stockMoveEdit(byId[b.dataset.mvedit]));
@@ -474,15 +484,17 @@ async function stockVoucher(view) {
     <div class="sp"><a class="btn ghost" href="#/inventory">رجوع</a></div>
   </div>
   <div class="card">
-    <div class="grid g2">
+    <div class="grid g3">
       <div class="field"><label>نوع الحركة</label><select class="inp" id="v-kind">
         ${[['out', 'منصرف'], ['in', 'وارد'], ['return', 'مرتجع']].map(([k, l]) =>
           `<option value="${k}" ${(S.app._v_kind || 'out') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label>النوع</label><select class="inp" id="v-grade">
+        ${['سري', 'ديفو', 'كسر'].map(x => `<option ${(S.app._v_grade || 'سري') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div class="field"><label>التاريخ</label><input type="text" class="inp" id="v-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
     </div>
     ${customerPickerHTML('vck', 'الجهة / العميل')}
     <div class="tbl-wrap"><table class="lines" id="vl"><thead>
-      <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%" class="n">الكمية</th><th style="width:14%">التقسيم</th><th style="width:34px"></th></tr>
+      <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%" class="n">الكمية</th><th style="width:14%">النوع</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
     <div class="row" style="gap:8px;margin-top:8px">
       <button class="btn ghost sm" id="v-add">+ سطر</button>
@@ -499,8 +511,14 @@ async function stockVoucher(view) {
   };
   kindSel.onchange = syncKind;
   syncKind();
-  const lines = [{ code: '', name: '', qty: 1, grade: 'سري' }];
+  const gradeSel = document.getElementById('v-grade');
+  const lines = [{ code: '', name: '', qty: 1, grade: gradeSel ? gradeSel.value : 'سري' }];
   const tb = view.querySelector('#vl tbody');
+  if (gradeSel) gradeSel.onchange = () => {
+    S.app._v_grade = gradeSel.value;
+    lines.forEach(l => { l.grade = gradeSel.value; });
+    draw();
+  };
   const map = {}; items.forEach(i => map[i.code] = i);
   const draw = () => {
     tb.innerHTML = lines.map((l, i) => `<tr data-i="${i}">
@@ -521,7 +539,7 @@ async function stockVoucher(view) {
     const tr = e.target.closest('tr'); if (!tr || e.target.dataset.f !== 'grade') return;
     lines[+tr.dataset.i].grade = e.target.value;
   });
-  tb.addEventListener('click', e => { const d = e.target.dataset.del; if (d != null) { lines.splice(+d, 1); if (!lines.length) lines.push({ code: '', name: '', qty: 1, grade: 'سري' }); draw(); } });
+  tb.addEventListener('click', e => { const d = e.target.dataset.del; if (d != null) { lines.splice(+d, 1); if (!lines.length) lines.push({ code: '', name: '', qty: 1, grade: (gradeSel ? gradeSel.value : 'سري') }); draw(); } });
   const vpick = bindCustomerPicker({ prefix: 'vck' });
   const party = () => (vpick.current() ? vpick.current().name : '');
   document.getElementById('v-add').onclick = () => { lines.push({ code: '', name: '', qty: 1, grade: 'سري' }); draw(); };
@@ -530,7 +548,7 @@ async function stockVoucher(view) {
     const it = map[c] || (items || []).find(x => String(x.code).trim() === c);
     if (!it) { bad('الكود ' + c + ' مش موجود في الأصناف — امسح ملصق تاني أو أضف الصنف الأول'); return; }
     let idx = lines.findIndex(l => !l.code);
-    if (idx < 0) { lines.push({ code: '', name: '', qty: 1, grade: 'سري' }); idx = lines.length - 1; }
+    if (idx < 0) { lines.push({ code: '', name: '', qty: 1, grade: (gradeSel ? gradeSel.value : 'سري') }); idx = lines.length - 1; }
     lines[idx] = { code: it.code, name: it.name + (it.colour ? ' — ' + it.colour : ''), qty: lines[idx].qty || 1, grade: lines[idx].grade || 'سري' };
     draw();
     const inp = tb.querySelector('tr[data-i="' + idx + '"] input[data-f="qty"]');
