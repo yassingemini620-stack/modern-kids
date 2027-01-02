@@ -683,7 +683,7 @@ async function voucherView(view, id) {
     </div>
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>الكود</th><th>الصنف</th><th>النوع</th><th class="n">الكمية</th></tr>
-      ${(v.lines || []).map(l => `<tr><td>${esc(l.item_code || '')}</td>
+      ${(v.lines || []).map(l => `<tr><td style="white-space:nowrap">${esc(l.item_code || '')}</td>
         <td>${esc(l.item_name || '')}${l.colour ? ' <span class="tiny muted">' + esc(l.colour) + '</span>' : ''}</td>
         <td class="tiny">${esc(l.grade || '')}</td><td class="n">${nf(l.qty, 0)}</td></tr>`).join('')}
       <tr><td colspan="3"><b>إجمالي القطع</b></td><td class="n"><b>${nf(v.qty_total, 0)}</b></td></tr>
