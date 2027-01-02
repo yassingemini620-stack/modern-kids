@@ -121,58 +121,19 @@ function mergeLines(lines) {
   return out;
 }
 const PAIR_CSS = `
-.pk-pair{display:flex;gap:3mm;align-items:flex-start;page-break-after:always;width:100%}
-.pk-pair:last-child{page-break-after:auto}
-.pk-pair>.pk{width:49.2%;padding:4mm 2.5mm}
-.pk-pair>.pk+.pk{border-right:1px dashed #999}
-.pk-pair .pk-page{page-break-after:auto}
-.pk-pair .pk-head img{height:14mm}
-.pk-pair .pk-brand{font-size:14pt}
-.pk-pair .pk-title{font-size:11pt}
-.pk-pair .pk-title b{font-size:12pt}
-.pk-pair .pk-tbl{font-size:6.8pt}
-.pk-pair .pk-tbl th{font-size:6.4pt;padding:1mm .6mm}
-.pk-pair .pk-tbl td{padding:1mm .6mm}
-.pk-pair .pk-tbl td.desc{font-size:6.8pt}
-.pk-pair .pk-meta{font-size:7.4pt}
-.pk-pair .pk-meta td{padding:1mm 1.2mm}
-.pk-pair .pk-qty{font-size:7.8pt}
-.pk-pair .pk-words{font-size:7.6pt;margin:1.2mm 0 1.6mm}
-.pk-pair .pk-bal{font-size:7.8pt}
-.pk-pair .pk-sum{font-size:7.2pt}
-.pk-pair .pk-sign{font-size:7.4pt;margin-top:8mm}
-.pk-pair .pk-foot{font-size:6pt;margin-top:6mm}
-.pk-sum2{width:100%;border-collapse:collapse;font-size:7.8pt;margin-top:1.5mm}
-.pk-sum2 td{padding:1mm 1.5mm;border-bottom:1px dotted #bbb}
-.pk-sum2 td:first-child{font-weight:700;width:52%}
-.pk-sum2 td:last-child{text-align:left;font-variant-numeric:tabular-nums;direction:ltr}
-.pk-sum2 tr.big td{font-size:8.6pt;font-weight:800;border-bottom:1px solid #333;border-top:1px solid #333}
-.pk-pair .pk{padding:3mm 2mm}
-.pk-pair .pk-head img{height:11mm}
-.pk-pair .pk-head{margin-bottom:1mm}
-.pk-pair .pk-brand{font-size:12pt}
-.pk-pair .pk-title{font-size:9.5pt;margin:0.4mm 0 1mm}
-.pk-pair .pk-title b{font-size:10pt}
-.pk-pair .pk-meta{font-size:6.6pt;margin-bottom:1.2mm}
-.pk-pair .pk-meta td{padding:0.6mm 0.9mm}
-.pk-pair .pk-tbl{font-size:7pt}
-.pk-pair .pk-tbl th{font-size:6.3pt;padding:0.5mm .25mm}
-.pk-pair .pk-tbl td{padding:0.55mm .35mm;line-height:1.1;height:9.3mm}
-.pk-pair .pk-tbl tr.sum td{height:auto}
-.pk-pair>.pk:first-child .pk-tbl td.desc{font-size:6.5pt;line-height:1.12}
-.pk-pair .pk-tbl td.desc{font-size:6.5pt;line-height:1.12}
-.pk-pair .pk-qty{font-size:6.8pt;margin:0.6mm 0}
-.pk-pair .pk-words{font-size:6.6pt;margin:0.6mm 0 1mm}
-.pk-pair .pk-bal{font-size:6.6pt;margin-top:1mm;padding-top:1mm}
-.pk-pair .pk-bal .r{padding:0.4mm 0}
-.pk-pair .pk-bal .r.big{font-size:7.4pt}
-.pk-sum2{font-size:6.6pt;margin-top:0.8mm}
-.pk-sum2 td{padding:0.5mm 1mm}
-.pk-sum2 tr.big td{font-size:7.4pt}
-.pk-pair .pk-sign{font-size:6.4pt;margin-top:5mm}
-.pk-pair .pk-foot{font-size:5.4pt;margin-top:3mm;padding-top:0.8mm}
-.pk-cont{text-align:center;font-size:8pt;font-weight:700;margin-top:2mm;padding-top:1mm;border-top:1px dashed #666}
-.pk-pair .bal-lbl{font-weight:800;color:#111}
+/* each copy is its own A4 portrait page: his copy first, then the customer's */
+.pk-pair{display:block;width:100%}
+.pk-pair>.pk{width:100%;page-break-after:always;break-after:page}
+.pk-pair>.pk:last-child{page-break-after:auto;break-after:auto}
+.pk-cont{text-align:center;font-size:9pt;font-weight:700;margin-top:2mm;padding-top:1mm;border-top:1px dashed #666}
+.pk-tot{width:100%;margin-top:2mm;font-size:10pt}
+.pk-tot .r{display:flex;align-items:baseline;gap:2mm;padding:1.2mm 0;border-bottom:1px dotted #bbb}
+.pk-tot .r .lbl{font-weight:700;white-space:nowrap}
+.pk-tot .r .num{font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap;margin-inline-start:1mm}
+.pk-tot .r .words{font-weight:700;font-size:9.5pt;margin-inline-start:auto;text-align:left}
+.pk-tot .r.big{font-size:11pt;font-weight:800;border-bottom:1px solid #333}
+.pk-tot .r.last{font-size:11pt;font-weight:800;border-bottom:1px solid #333}
+.pk-tot .r.plain{border-bottom:0}
 `;
 const A4_LIMIT_PX = 275 * 96 / 25.4; /* A4 height minus 8mm margins, less 6mm safety so a sheet never spills */
 function pairTooTall(inv, lines, cust, o, per) {
@@ -276,29 +237,18 @@ function invoiceHTML(inv, lines, cust, o) {
   </tr></table>`;
 
   const dpct = Number(inv.discount_pct || 0);
-  const totalBlock = isOwner ? (disc > 0 ? `
-    <div class="pk-sum2">
-      <table class="pk-sum2">
-        <tr><td>إجمالي عدد القطع</td><td>${nf(qty, 3)}</td></tr>
-        <tr><td>الإجمالي قبل الخصم</td><td>${nf(sub, 3)}</td></tr>
-        <tr><td>خصم${dpct ? ' (' + nf(dpct, 0) + '%)' : ''}</td><td>${nf(disc, 3)}</td></tr>
-        <tr class="big"><td>إجمالي الفاتورة</td><td>${nf(total, 3)}</td></tr>
-        <tr><td>تاريخ آخر حركة</td><td>${o.lastMove ? fmtDate(o.lastMove) : '—'}</td></tr>
-        ${o.withBalance ? `
-        <tr><td>الرصيد السابق</td><td>${balCell(o.prevBalance)}</td></tr>
-        <tr><td>الرصيد الحالي</td><td>${balCell(Number(o.prevBalance || 0) + total)}</td></tr>` : ''}
-      </table>
-    </div>
-    <div class="pk-words">${wordsAr(total)}</div>` : `
-    <div class="pk-qty">إجمالي عدد القطع : <span class="num-ltr">${nf(qty, 3)}</span></div>
-    <div class="pk-words">${wordsAr(total)}</div>
-    <div class="pk-bal">
-      <div class="r"><span>إجمالي الفاتورة : <span class="num-ltr">${nf(total, 3)}</span></span>
-        <span>${o.lastMove ? 'تاريخ آخر حركة: ' + fmtDate(o.lastMove) : ''}</span></div>
-      ${o.withBalance ? `
-      <div class="r"><span>الرصيد السابق : <span class="num-ltr">${balCell(o.prevBalance)}</span></span><span></span></div>
-      <div class="r big"><span>الرصيد الحالي : <span class="num-ltr">${balCell(Number(o.prevBalance || 0) + total)}</span></span><span></span></div>` : ''}
-    </div>`) : `
+  const words = wordsAr(total);
+  const row = (lbl, val, cls) => `<div class="r${cls ? ' ' + cls : ''}"><span class="lbl">${lbl} :</span><span class="num">${val}</span></div>`;
+  const totalBlock = isOwner ? `
+    <div class="pk-tot">
+      ${row('إجمالي عدد القطع', nf(qty, 3))}
+      ${disc > 0 ? row('الاجمالى قبل الخصم', nf(sub, 3)) : ''}
+      ${disc > 0 ? row('خصم' + (dpct ? ' (' + nf(dpct, 0) + '%)' : ''), nf(disc, 3)) : ''}
+      <div class="r big"><span class="lbl">إجمالي الفاتورة :</span><span class="num">${nf(total, 3)}</span><span class="words">(${words})</span></div>
+      <div class="r plain"><span class="lbl">تاريخ آخر حركة:</span><span class="num">${o.lastMove ? fmtDate(o.lastMove) : '—'}</span></div>
+      ${o.withBalance ? row('الرصيد السابق', balCell(o.prevBalance)) : ''}
+      ${o.withBalance ? `<div class="r last"><span class="lbl">الرصيد الحالي :</span><span class="num">${balCell(Number(o.prevBalance || 0) + total)}</span></div>` : ''}
+    </div>` : `
     <table class="pk-tbl" style="margin-top:0"><tr class="sum">
       <td colspan="2" class="desc"><b>الإجمالي</b></td><td class="n"><b>${nf(qty, 0)}</b></td><td></td><td class="n"><b>${nf(total)}</b></td></tr></table>
     <table class="pk-sum"><tr>
