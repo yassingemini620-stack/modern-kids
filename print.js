@@ -358,7 +358,15 @@ function printDocs(htmls, opts) {
   const html = page + `<style>${PRINT_CSS}${PAIR_CSS}${LABEL_CSS}</style>` + htmls.join('');
   try { S.app._printHTML = html; } catch (e) { }
   area.innerHTML = html;
-  if (!(opts && opts.auto === false)) setTimeout(() => { window.print(); }, 60);
+  if (!(opts && opts.auto === false)) {
+    const fire = () => { try { window.print(); } catch (e) { } };
+    setTimeout(() => {
+      /* let the document paint (and fonts settle) before the browser snapshots it */
+      if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+        document.fonts.ready.then(() => setTimeout(fire, 60)).catch(fire);
+      } else setTimeout(fire, 150);
+    }, 120);
+  }
 }
 /* printing must never hand back a blank sheet: the browser's own print command
    (Ctrl+P, the browser menu, iOS share > print) has to find the document already here */
