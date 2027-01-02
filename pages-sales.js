@@ -123,6 +123,31 @@ async function invoiceListPage(view, kind) {
   ).sort((a, b) => String(dayOf(b)).localeCompare(String(dayOf(a))) ||
       String(b.created_at || '').localeCompare(String(a.created_at || '')));
 
+  const vchCard = r => `<div class="icard">
+      <div class="icard-top">
+        <div><b style="font-size:15px">إذن صرف ${esc(r.number)}</b></div>
+        <div><span class="pill m">إذن صرف</span></div>
+      </div>
+      <div class="icard-name">${esc(r.customer_name || '—')}</div>
+      <div class="icard-foot">
+        <div class="tiny muted">${fmtDate(r.voucher_date)} • ${nf(r.qty_total, 0)} قطعة</div>
+      </div>
+      <div class="row" style="gap:6px;margin-top:8px">
+        <button class="btn sm ghost" data-vprint="${r.id}">طباعة</button>
+        <a class="btn sm" href="#/vouchers/${r.id}">فتح</a></div>
+    </div>`;
+  const invCard = r => `<div class="icard">
+      <div class="icard-top">
+        <div><b style="font-size:15px">${r.kind === 'return' ? 'مرتجع' : 'فاتورة'} ${esc(r.number)}</b></div>
+        <div>${r.status === 'void' ? '<span class="pill r">ملغاة</span>' : '<span class="pill g">سارية</span>'}</div>
+      </div>
+      <div class="icard-name">${esc(r.customer_name || '—')}${r.shop_name ? ' <span class="tiny muted">' + esc(r.shop_name) + '</span>' : ''}</div>
+      <div class="icard-foot">
+        <div class="tiny muted">${fmtDate(r.invoice_date)} • ${nf(r.qty_total, 0)} قطعة</div>
+        <div class="icard-nums"><b>${money(r.total)}</b></div>
+      </div>
+      <div class="row" style="gap:6px;margin-top:8px"><a class="btn sm" href="#/invoices/${r.id}">فتح</a></div>
+    </div>`;
   const title = kind === 'return' ? 'المرتجعات' : 'الفواتير';
   const canNew = kind === 'return' ? can('returns.create') : can('invoices.create');
   const vchRow = r => `<tr>
@@ -156,13 +181,15 @@ async function invoiceListPage(view, kind) {
   ${merge ? '' : docSwitch('returns')}
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-inv">طباعة القائمة</button></div>
   ${taHTML('ta-inv', 'ta-inv-res', 'ابحث برقم الفاتورة أو الإذن أو اسم العميل أو التليفون', q)}
-  <div id="inv-list"><div class="card" style="padding:0;overflow:hidden">
+  <div id="inv-list"><div class="card only-desktop" style="padding:0;overflow:hidden">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>رقم</th><th>العميل</th><th>التاريخ</th><th class="n">القطع</th><th class="n">الإجمالي</th><th>الحالة</th><th></th></tr>
       ${rows.map(r => (r.__t === 'vch' ? vchRow(r) : invRow(r))).join('') ||
         '<tr><td colspan="7"><div class="empty">لا يوجد سجل</div></td></tr>'}
     </table></div>
-  </div></div>`;
+  </div>
+  <div class="only-phone">${rows.map(r => (r.__t === 'vch' ? vchCard(r) : invCard(r))).join('') ||
+    '<div class="card"><div class="empty">لا يوجد سجل</div></div>'}</div></div>`;
   bindTA(taInvoices(kind));
   view.querySelectorAll('[data-mix]').forEach(b => b.onclick = () => { S.app._invMix = b.dataset.mix; route(); });
   view.querySelectorAll('[data-vprint]').forEach(b => b.onclick = () => printVoucherId(b.dataset.vprint));
