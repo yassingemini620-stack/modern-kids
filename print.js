@@ -126,6 +126,17 @@ const PAIR_CSS = `
 .pk-pair>.pk{width:100%;page-break-after:always;break-after:page}
 .pk-pair>.pk:last-child{page-break-after:auto;break-after:auto}
 .pk-cont{text-align:center;font-size:9pt;font-weight:700;margin-top:2mm;padding-top:1mm;border-top:1px dashed #666}
+.pk-meta .sub{font-size:9pt;margin-top:.8mm}
+.pk-tot2{width:100%;margin-top:2mm;font-size:10pt}
+.pk-tot2 .r{display:flex;align-items:baseline;gap:2mm;padding:.9mm 0}
+.pk-tot2 .lf{white-space:nowrap}
+.pk-tot2 .lbl{font-weight:700}
+.pk-tot2 .num{font-variant-numeric:tabular-nums;direction:ltr}
+.pk-tot2 .md{flex:1;text-align:center;font-weight:700;font-size:9.5pt}
+.pk-tot2 .rt{white-space:nowrap;font-size:9.5pt}
+.pk-rule{border:0;border-top:1px dotted #555;margin:1mm 0 0}
+.pk-sign2{width:58%;margin-left:auto;margin-top:14mm;font-size:10pt;text-align:right}
+.pk-sign2 div{padding:1mm 0}
 .pk-tot{width:100%;margin-top:2mm;font-size:10pt}
 .pk-tot .r{display:flex;align-items:baseline;gap:2mm;padding:1.2mm 0;border-bottom:1px dotted #bbb}
 .pk-tot .r .lbl{font-weight:700;white-space:nowrap}
@@ -214,17 +225,11 @@ function invoiceHTML(inv, lines, cust, o) {
   const clock = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
   const meta = isOwner ? `
   <table class="pk-meta"><tr>
-    <td class="r">اسم العميل : <b>${esc(cust.name || '')}</b></td>
-    <td class="c">كود العميل : <b>${esc(cust.code || cust.legacy_code || '—')}</b></td>
-    <td class="l">التاريخ : <b>${fmtDateY(inv.invoice_date)}</b></td>
-  </tr><tr>
-    <td class="r">العنوان : ${esc(cust.address || '')}</td>
-    <td class="c">المندوب : ${esc(inv.salesman || '')}</td>
-    <td class="l"></td>
-  </tr><tr>
-    <td class="r">التليفون : <span class="num-ltr">${esc(cust.phone || '')}</span></td>
-    <td class="c">${inv.kind === 'return' ? '<b>مرتجع</b>' : ''}</td>
-    <td class="l"></td>
+    <td class="r">اسم العميل : <b>${esc(cust.name || '')}</b>
+      <div class="sub">العنوان : ${esc(cust.address || '')}${cust.phone ? ' — التليفون : <span class="num-ltr">' + esc(cust.phone) + '</span>' : ''}</div></td>
+    <td class="c">كود العميل : <b>${esc(cust.code || cust.legacy_code || '—')}</b>
+      <div class="sub">المندوب : ${esc(inv.salesman || '')}</div></td>
+    <td class="l">التاريخ : <b>${fmtDateY(inv.invoice_date)}</b>${inv.kind === 'return' ? '<div class="sub"><b>مرتجع</b></div>' : ''}</td>
   </tr></table>` : `
   <table class="pk-meta"><tr>
     <td class="r">اسم العميل : <b>${esc(cust.name || '')}</b></td>
@@ -238,17 +243,17 @@ function invoiceHTML(inv, lines, cust, o) {
 
   const dpct = Number(inv.discount_pct || 0);
   const words = wordsAr(total);
-  const row = (lbl, val, cls) => `<div class="r${cls ? ' ' + cls : ''}"><span class="lbl">${lbl} :</span><span class="num">${val}</span></div>`;
+  const trow = (lbl, val, mid, right) => `<div class="r"><span class="rt">${right || ''}</span><span class="md">${mid || ''}</span><span class="lf"><span class="lbl">${lbl} :</span> <span class="num">${val}</span></span></div>`;
   const totalBlock = isOwner ? `
-    <div class="pk-tot">
-      ${row('إجمالي عدد القطع', nf(qty, 3))}
-      ${disc > 0 ? row('الاجمالى قبل الخصم', nf(sub, 3)) : ''}
-      ${disc > 0 ? row('خصم' + (dpct ? ' <span dir="ltr" style="unicode-bidi:isolate">(' + nf(dpct, 0) + '%)</span>' : ''), nf(disc, 3)) : ''}
-      <div class="r big"><span class="lbl">إجمالي الفاتورة :</span><span class="num">${nf(total, 3)}</span><span class="words">(${words})</span></div>
-      <div class="r plain"><span class="lbl">تاريخ آخر حركة:</span><span class="num">${o.lastMove ? fmtDate(o.lastMove) : '—'}</span></div>
-      ${o.withBalance ? row('الرصيد السابق', balCell(o.prevBalance)) : ''}
-      ${o.withBalance ? `<div class="r last"><span class="lbl">الرصيد الحالي :</span><span class="num">${balCell(Number(o.prevBalance || 0) + total)}</span></div>` : ''}
-    </div>` : `
+    <div class="pk-tot2">
+      ${trow('إجمالي عدد القطع', nf(qty, 3))}
+      ${disc > 0 ? trow('الاجمالى قبل الخصم', nf(sub, 3)) : ''}
+      ${disc > 0 ? trow('خصم' + (dpct ? ' <span dir="ltr" style="unicode-bidi:isolate">(' + nf(dpct, 0) + '%)</span>' : ''), nf(disc, 3)) : trow('', '')}
+      ${trow('إجمالي الفاتورة', nf(total, 3), '(' + words + ')', o.lastMove ? 'تاريخ آخر حركة: ' + fmtDate(o.lastMove) : '')}
+      ${o.withBalance ? trow('الرصيد السابق', balCell(o.prevBalance)) : ''}
+      ${o.withBalance ? trow('الرصيد الحالي', balCell(Number(o.prevBalance || 0) + total)) : ''}
+    </div>
+    <hr class="pk-rule">` : `
     <table class="pk-tbl" style="margin-top:0"><tr class="sum">
       <td colspan="2" class="desc"><b>الإجمالي</b></td><td class="n"><b>${nf(qty, 0)}</b></td><td></td><td class="n"><b>${nf(total)}</b></td></tr></table>
     <table class="pk-sum"><tr>
@@ -263,7 +268,7 @@ function invoiceHTML(inv, lines, cust, o) {
     ${meta}
     <table class="pk-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>
     ${o.isLast === false ? '<div class="pk-cont">يتبع …</div>' : totalBlock}
-    <div class="pk-sign"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
+    <div class="pk-sign2"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
     ${pkFoot(o.page || 1, o.pages || 1)}
   </div>`;
 }
@@ -285,7 +290,7 @@ function voucherHTML(v) {
     <table class="pk-vt"><tr><th style="width:8mm">م</th><th style="width:26mm">الكود</th><th>الصنف</th><th style="width:20mm">النوع</th><th style="width:18mm">الكمية</th></tr>
     ${rows}
     <tr><td colspan="4" class="desc"><b>إجمالي القطع</b></td><td class="n"><b>${nf(qty, 0)}</b></td></tr></table>
-    <div class="pk-sign"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
+    <div class="pk-sign2"><div>اسم المستلم : ................................</div><div>التوقيع : ................................</div></div>
     ${pkFoot(1, 1)}
   </div>`;
 }
