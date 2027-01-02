@@ -622,6 +622,11 @@ async function invoiceView(view, id) {
       <td class="n">${nf(l.qty, 0)}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.line_total)}</td></tr>`).join('')}
     <tr class="tot"><td colspan="2">الإجمالي</td><td class="n">${nf(lines.reduce((a, l) => a + Number(l.qty), 0), 0)}</td><td></td><td class="n">${money(inv.total)}</td></tr>
   </table></div></div>
+  ${Number(inv.discount || 0) > 0 ? `<div class="card" style="padding:10px 14px"><div class="totbox">
+    <div class="r"><span>الإجمالي قبل الخصم</span><b>${money(lines.reduce((a, l) => a + Number(l.line_total || 0), 0))}</b></div>
+    <div class="r"><span>خصم${Number(inv.discount_pct || 0) > 0 ? ' (' + nf(Number(inv.discount_pct), 0) + '%)' : ''}</span><b>${money(inv.discount)}</b></div>
+    <div class="r big"><span>الصافي</span><b>${money(inv.total)}</b></div>
+  </div></div>` : ''}
   <div class="card">
     <h3>الطباعة</h3>
     <div class="row">
@@ -632,6 +637,7 @@ async function invoiceView(view, id) {
     <div class="tiny muted" style="margin-top:8px">نسخة العميل بدون رصيد. نسختك تعرض الرصيد السابق والرصيد الحالي وتاريخ آخر حركة.</div>
   </div>
   <div class="card"><h3>إجراءات</h3><div class="row">
+    ${can('invoices.edit') && inv.status !== 'void' ? '<button class="btn sm" id="do-edit">تعديل</button>' : ''}
     ${can('invoices.void') && inv.status !== 'void' ? '<button class="btn r sm" id="do-void">إلغاء الفاتورة</button>' : ''}
     ${can('invoices.delete') ? '<button class="btn r sm" id="do-del">حذف</button>' : ''}
     ${inv.kind === 'invoice' && can('returns.create') ? '<a class="btn ghost sm" href="#/returns/new?from=' + inv.id + '">عمل مرتجع من هذه الفاتورة</a>' : ''}
@@ -670,6 +676,8 @@ async function invoiceView(view, id) {
   if (((S.route && S.route.query) || {}).print === '1') {
     setTimeout(() => { try { document.getElementById('p-both').click(); } catch (e) { } }, 600);
   }
+  const ed = document.getElementById('do-edit');
+  if (ed) ed.onclick = () => invoiceEditModal(inv, lines);
   const vd = document.getElementById('do-void');
   if (vd) vd.onclick = () => confirmBox('إلغاء الفاتورة', 'سيتم إلغاء الفاتورة وإرجاع الكميات للمخزن. متأكد؟', async () => {
     try { await rpc('api_void_invoice', { p_id: id, p_reason: 'إلغاء يدوي' }); ok('تم الإلغاء'); route(); } catch (e) { err(e); }
@@ -678,6 +686,51 @@ async function invoiceView(view, id) {
   if (dd) dd.onclick = () => confirmBox('حذف الفاتورة', 'الحذف نهائي ولا يمكن الرجوع فيه.', async () => {
     try { await rpc('api_delete_invoice', { p_id: id }); ok('تم الحذف'); location.hash = '#/invoices'; } catch (e) { err(e); }
   }, 'حذف');
+}
+
+/* discount on an existing invoice, from the تعديل button inside the invoice */
+function invoiceEditModal(inv, lines) {
+  const sub = Math.round((lines || []).reduce((a, l) => a + Number(l.line_total || 0), 0) * 100) / 100;
+  const cur = Math.round(Number(inv.discount || 0) * 100) / 100;
+  const curPct = Number(inv.discount_pct || 0) || (sub > 0 ? Math.round(cur / sub * 10000) / 100 : 0);
+  const canDisc = can('invoices.discount');
+  openModal(`
+    <h3>تعديل الفاتورة رقم ${esc(inv.number)}</h3>
+    <div class="tiny muted">الخصم بيتحسب على الفاتورة كلها، وبيظهر في نسختك وفي نسخة العميل بعد الحفظ.</div>
+    <div class="totbox" style="margin-top:10px">
+      <div class="r"><span>الإجمالي قبل الخصم</span><b>${money(sub)}</b></div>
+      ${canDisc ? `<div class="r"><span>خصم %</span><input class="inp" id="ed-pct" inputmode="decimal" value="${curPct}" style="width:90px;padding:2px 6px;text-align:left"></div>
+      <div class="r"><span>خصم مبلغ</span><input class="inp" id="ed-amt" inputmode="decimal" value="${cur.toFixed(2)}" style="width:90px;padding:2px 6px;text-align:left"></div>` : ''}
+      <div class="r big"><span>الصافي</span><b id="ed-total">${money(sub - cur)}</b></div>
+    </div>
+    <div class="foot"><button class="btn ghost" id="ed-cancel">إلغاء</button><button class="btn" id="ed-save">حفظ</button></div>`, {
+    onMount(box) {
+      const pctEl = box.querySelector('#ed-pct'), amtEl = box.querySelector('#ed-amt'), totEl = box.querySelector('#ed-total');
+      const amt = () => Math.round(Number((amtEl && amtEl.value) || 0) * 100) / 100;
+      const draw = () => { const d = Math.min(Math.max(0, amt()), sub); totEl.textContent = money(Math.round((sub - d) * 100) / 100); };
+      if (pctEl && amtEl) {
+        pctEl.addEventListener('input', () => {
+          const p = Math.max(0, Math.min(100, Number(pctEl.value || 0)));
+          amtEl.value = (Math.round(sub * p) / 100).toFixed(2); draw();
+        });
+        amtEl.addEventListener('input', () => {
+          const a = Math.max(0, Number(amtEl.value || 0));
+          pctEl.value = sub > 0 ? String(Math.round(a / sub * 10000) / 100) : '0'; draw();
+        });
+      }
+      box.querySelector('#ed-cancel').onclick = closeModal;
+      box.querySelector('#ed-save').onclick = async () => {
+        const d = Math.min(Math.max(0, amt()), sub);
+        const p = pctEl ? Number(pctEl.value || 0) : 0;
+        try {
+          await rpc('api_invoice_set_discount', { p_id: inv.id, p_discount: d, p_pct: p });
+          closeModal();
+          ok('تم حفظ الخصم — الصافي ' + money(Math.round((sub - d) * 100) / 100));
+          route();
+        } catch (e) { err(e); }
+      };
+    }
+  });
 }
 
 /* ---------------- payments ---------------- */
