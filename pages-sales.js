@@ -105,41 +105,78 @@ PAGES.dashboard = async function (view) {
 /* ---------------- invoices list ---------------- */
 async function invoiceListPage(view, kind) {
   const q = S.app['_q_' + kind] || '';
+  const mix = S.app._invMix || 'all';
+  const merge = kind === 'invoice';               /* الفواتير also lists warehouse vouchers */
   let path = `v_invoice_list?select=*&kind=eq.${kind}&order=created_at.desc`;
   if (q) path += `&or=(number.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,customer_phone.ilike.*${enc(q)}*)`;
-  const rows = q ? await sel(path + '&limit=50') : await selAll(path);
+  const invs = (merge && mix === 'vouchers') ? [] : (q ? await sel(path + '&limit=50') : await selAll(path));
+  let vchs = [];
+  if (merge && mix !== 'invoices') {
+    let vp = 'v_stock_voucher_list?select=*&order=created_at.desc';
+    if (q) vp += `&or=(number.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,customer_phone.ilike.*${enc(q)}*)`;
+    vchs = q ? await sel(vp + '&limit=50') : await selAll(vp);
+  }
+  const dayOf = r => (r.__t === 'vch' ? r.voucher_date : r.invoice_date) || '';
+  const rows = [].concat(
+    (invs || []).map(r => Object.assign({}, r, { __t: 'inv' })),
+    (vchs || []).map(r => Object.assign({}, r, { __t: 'vch' }))
+  ).sort((a, b) => String(dayOf(b)).localeCompare(String(dayOf(a))) ||
+      String(b.created_at || '').localeCompare(String(a.created_at || '')));
+
   const title = kind === 'return' ? 'المرتجعات' : 'الفواتير';
   const canNew = kind === 'return' ? can('returns.create') : can('invoices.create');
+  const vchRow = r => `<tr>
+      <td><a href="#/vouchers/${r.id}"><b>${esc(r.number)}</b></a></td>
+      <td>${esc(r.customer_name || '—')}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
+      <td class="tiny">${fmtDate(r.voucher_date)}</td>
+      <td class="n">${nf(r.qty_total, 0)}</td>
+      <td class="n muted">—</td>
+      <td><span class="pill m">إذن صرف</span></td>
+      <td class="row" style="gap:4px;white-space:nowrap">
+        <button class="btn sm ghost" data-vprint="${r.id}">طباعة</button>
+        <a class="btn sm ghost" href="#/vouchers/${r.id}">فتح</a></td></tr>`;
+  const invRow = r => `<tr>
+      <td><a href="#/invoices/${r.id}"><b>${esc(r.number)}</b></a></td>
+      <td>${esc(r.customer_name || '—')}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
+      <td class="tiny">${fmtDate(r.invoice_date)}</td>
+      <td class="n">${nf(r.qty_total, 0)}</td>
+      <td class="n">${money(r.total)}</td>
+      <td>${r.status === 'void' ? '<span class="pill r">ملغاة</span>' : '<span class="pill g">سارية</span>'}</td>
+      <td><a class="btn sm ghost" href="#/invoices/${r.id}">فتح</a></td></tr>`;
+
   view.innerHTML = `
   <div class="page-title">${title}
     <div class="sp">${canNew ? `<a class="btn" href="#/${kind === 'return' ? 'returns' : 'invoices'}/new">+ ${kind === 'return' ? 'مرتجع' : 'فاتورة'}</a>` : ''}</div>
   </div>
-  ${docSwitch(kind === 'return' ? 'returns' : 'invoices')}
+  ${merge ? `<div class="row no-print" style="margin-bottom:8px;gap:6px">
+    <span class="tiny muted" style="align-self:center;min-width:44px">اعرض</span>
+    ${[['all', 'الكل'], ['invoices', 'فواتير'], ['vouchers', 'إذونات صرف']].map(([k, l]) =>
+      `<button class="btn sm ${mix === k ? '' : 'ghost'}" data-mix="${k}">${l}</button>`).join('')}
+  </div>` : ''}
+  ${merge ? '' : docSwitch('returns')}
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-inv">طباعة القائمة</button></div>
-  ${taHTML('ta-inv', 'ta-inv-res', 'ابحث برقم الفاتورة أو اسم العميل أو التليفون', q)}
+  ${taHTML('ta-inv', 'ta-inv-res', 'ابحث برقم الفاتورة أو الإذن أو اسم العميل أو التليفون', q)}
   <div id="inv-list"><div class="card" style="padding:0;overflow:hidden">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>رقم</th><th>العميل</th><th>التاريخ</th><th class="n">القطع</th><th class="n">الإجمالي</th><th>الحالة</th><th></th></tr>
-      ${(rows || []).map(r => `<tr>
-        <td><a href="#/invoices/${r.id}"><b>${esc(r.number)}</b></a></td>
-        <td>${esc(r.customer_name || '—')}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
-        <td class="tiny">${fmtDate(r.invoice_date)}</td>
-        <td class="n">${nf(r.qty_total, 0)}</td>
-        <td class="n">${money(r.total)}</td>
-        <td>${r.status === 'void' ? '<span class="pill r">ملغاة</span>' : '<span class="pill g">سارية</span>'}</td>
-        <td><a class="btn sm ghost" href="#/invoices/${r.id}">فتح</a></td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">لا يوجد سجل</div></td></tr>'}
+      ${rows.map(r => (r.__t === 'vch' ? vchRow(r) : invRow(r))).join('') ||
+        '<tr><td colspan="7"><div class="empty">لا يوجد سجل</div></td></tr>'}
     </table></div>
   </div></div>`;
   bindTA(taInvoices(kind));
+  view.querySelectorAll('[data-mix]').forEach(b => b.onclick = () => { S.app._invMix = b.dataset.mix; route(); });
+  view.querySelectorAll('[data-vprint]').forEach(b => b.onclick = () => printVoucherId(b.dataset.vprint));
   const pi = document.getElementById('pr-inv');
   if (pi) pi.onclick = () => printDocs([docHTML({
-    title: kind === 'return' ? 'المرتجعات' : 'الفواتير',
+    title: title + (merge && mix !== 'all' ? (mix === 'vouchers' ? ' — إذونات صرف' : ' — فواتير') : ''),
     subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
-    head: ['رقم', 'العميل', 'التاريخ', 'القطع', 'الإجمالي', 'الحالة'],
-    align: ['', 'd', '', 'n', 'n', ''],
-    rows: (rows || []).map(r => [esc(r.number), esc(r.customer_name || ''), fmtDate(r.invoice_date),
-      nf(r.qty_total, 0), money(r.total), r.status === 'void' ? 'ملغاة' : 'سارية']),
-    foot: ['', 'الإجمالي', '', '', money((rows || []).reduce((a, r) => a + Number(r.total || 0), 0)), '']
+    head: ['رقم', 'العميل', 'التاريخ', 'النوع', 'القطع', 'الإجمالي'],
+    align: ['', 'd', '', '', 'n', 'n'],
+    rows: rows.map(r => r.__t === 'vch'
+      ? [esc(r.number), esc(r.customer_name || ''), fmtDate(r.voucher_date), 'إذن صرف', nf(r.qty_total, 0), '']
+      : [esc(r.number), esc(r.customer_name || ''), fmtDate(r.invoice_date),
+         r.kind === 'return' ? 'مرتجع' : 'فاتورة', nf(r.qty_total, 0), money(r.total)]),
+    foot: ['', 'الإجمالي', '', '', '', money(rows.reduce((a, r) => a + (r.__t === 'vch' ? 0 : Number(r.total || 0)), 0))]
   })]);
 }
 PAGES.invoices = (v, id) => (id === 'new' ? invoiceEditor(v, 'invoice') : (id ? invoiceView(v, id) : invoiceListPage(v, 'invoice')));
