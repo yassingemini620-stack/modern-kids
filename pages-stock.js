@@ -705,13 +705,15 @@ async function voucherListPage(view) {
   if (ob) ob.onclick = () => { S.app._v_kind = 'out'; };
   view.querySelectorAll('[data-vprint]').forEach(b => b.onclick = () => printVoucherId(b.dataset.vprint));
   const pl = document.getElementById('pr-vch');
-  if (pl) pl.onclick = () => printDocs([docHTML({
+  const listDoc = () => docHTML({
     title: 'إذونات الصرف', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
     head: ['رقم', 'العميل', 'التاريخ', 'الحركة', 'القطع'],
     align: ['', 'd', '', '', 'n'],
     rows: (rows || []).map(r => [esc(r.number), esc(r.customer_name || ''), fmtDate(r.voucher_date), VKIND[r.kind] || '', nf(r.qty_total, 0)]),
     foot: ['', 'الإجمالي', '', '', nf((rows || []).reduce((a, r) => a + Number(r.qty_total || 0), 0), 0)]
-  })]);
+  });
+  if (pl) pl.onclick = () => printDocs([listDoc()]);
+  printDocs([listDoc()], { auto: false });
 }
 
 async function voucherView(view, id) {
@@ -742,6 +744,7 @@ async function voucherView(view, id) {
     <div class="tiny muted" style="margin-top:8px">المسؤول: ${esc(v.staff_name || '')}${v.notes ? ' — ' + esc(v.notes) : ''}</div>
   </div>`;
   document.getElementById('vv-print').onclick = () => printDocs([voucherPrint(v)]);
+  printDocs([voucherPrint(v)], { auto: false });
   const del = document.getElementById('vv-del');
   if (del) del.onclick = () => confirmBox('حذف إذن ' + (VKIND[v.kind] || '') + ' رقم ' + v.number,
     'هتحذف الإذن بكل سطوره (' + nf(v.qty_total, 0) + ' قطعة) وترجع الكميات للمخزون.',
