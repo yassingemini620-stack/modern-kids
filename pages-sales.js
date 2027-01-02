@@ -114,6 +114,7 @@ async function invoiceListPage(view, kind) {
   <div class="page-title">${title}
     <div class="sp">${canNew ? `<a class="btn" href="#/${kind === 'return' ? 'returns' : 'invoices'}/new">+ ${kind === 'return' ? 'مرتجع' : 'فاتورة'}</a>` : ''}</div>
   </div>
+  ${docSwitch(kind === 'return' ? 'returns' : 'invoices')}
   <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-inv">طباعة القائمة</button></div>
   ${taHTML('ta-inv', 'ta-inv-res', 'ابحث برقم الفاتورة أو اسم العميل أو التليفون', q)}
   <div id="inv-list"><div class="card" style="padding:0;overflow:hidden">
