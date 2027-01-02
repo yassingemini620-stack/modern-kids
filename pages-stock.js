@@ -597,12 +597,24 @@ async function stockVoucher(view) {
                    qty: Number(l.qty), price: Number(l.price === '' || l.price == null ? (it.wholesale_price || 0) : l.price),
                    discount_pct: 0, discount_value: 0 };
         });
+        const noteTxt = (document.getElementById('v-note') || {}).value || '';
         const res = await rpc('api_save_invoice', { p: { kind: 'invoice', customer_id: pc.id, invoice_date: date,
-          salesman: S.staff.name, notes: (document.getElementById('v-note') || {}).value || '', lines: invLines } });
+          salesman: S.staff.name, notes: noteTxt, from_stock: 'true', lines: invLines } });
         if (!res || !res.ok) { err('الحفظ فشل'); btn.disabled = false; return; }
+        /* print both copies right here: the warehouse account needs no invoices permission for this */
+        const pLines = invLines.map(l => ({
+          item_code: l.item_code, item_desc: l.item_desc, colour: l.colour, qty: l.qty, price: l.price,
+          discount_pct: 0, discount_value: 0, line_total: Math.round(l.qty * l.price * 100) / 100
+        }));
+        const pInv = { id: res.id, number: res.number, kind: 'invoice', invoice_date: date, total: res.total,
+          subtotal: res.total, discount: 0, tax: 0, paid: 0, salesman: S.staff.name, notes: noteTxt, status: 'active',
+          customer_name: pc.name, shop_name: pc.shop_name || '', customer_phone: pc.phone || '' };
+        const pCust = { name: pc.name, shop_name: pc.shop_name || '', phone: pc.phone || '', address: pc.address || '',
+          code: pc.code || pc.legacy_code || '' };
+        printDocs([invoicePairHTML(pInv, pLines, pCust, { prevBalance: Number(pc.balance || 0), lastMove: date })]);
         ok('تم إنشاء فاتورة رقم ' + res.number);
         btn.disabled = false;
-        location.hash = '#/invoices/' + res.id + '?print=1';
+        setTimeout(() => { location.hash = '#/inventory'; }, 600);
         return;
       }
       const res = await rpc('api_stock_voucher_save', { p: {
