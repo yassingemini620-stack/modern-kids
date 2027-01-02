@@ -494,6 +494,10 @@ async function stockVoucher(view) {
       <div class="field"><label>التاريخ</label><input type="text" class="inp" id="v-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
     </div>
     ${customerPickerHTML('vck', 'الجهة / العميل')}
+    <div id="v-disc-wrap" class="grid g2" style="display:none">
+      <div class="field"><label>خصم %</label><input class="inp" id="v-discpct" inputmode="decimal" value="0"></div>
+      <div class="field"><label>خصم مبلغ</label><input class="inp" id="v-disc" inputmode="decimal" value="0"></div>
+    </div>
     <div class="field"><label>ملاحظات (تظهر على الإذن)</label><input class="inp" id="v-note" value="${esc(S.app._v_note || '')}"></div>
     <div class="tbl-wrap"><table class="lines" id="vl"><thead>
       <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:11%" class="n">الكمية</th><th style="width:15%" class="n">السعر</th><th style="width:13%">النوع</th><th style="width:34px"></th></tr>
@@ -513,6 +517,8 @@ async function stockVoucher(view) {
     if (t) t.textContent = kindSel.value === 'out' ? 'إذن صرف — فاتورة' : 'إذن ' + lab;
     const b = document.getElementById('v-save');
     if (b) b.textContent = kindSel.value === 'out' ? 'حفظ وطباعة فاتورة' : 'حفظ وطباعة إذن ' + lab;
+    const dw = document.getElementById('v-disc-wrap');
+    if (dw) dw.style.display = kindSel.value === 'out' ? '' : 'none';
     if (typeof paintTotal === 'function') paintTotal();
   };
   kindSel.onchange = syncKind;
@@ -536,12 +542,43 @@ async function stockVoucher(view) {
       `<tr><td colspan="6"><datalist id="vitems">${items.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</datalist></td></tr>`;
     paintTotal();
   };
+  function vSub() {
+    return Math.round(lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0) * 100) / 100;
+  }
+  function vDisc() {
+    const sub = vSub();
+    let d = Number((document.getElementById('v-disc') || {}).value || 0);
+    if (!(d > 0)) d = 0;
+    if (d > sub) d = sub;
+    return Math.round(d * 100) / 100;
+  }
+  function vTotal() { return Math.round((vSub() - vDisc()) * 100) / 100; }
   function paintTotal() {
     const el = document.getElementById('v-total'); if (!el) return;
     const kind = (document.getElementById('v-kind') || {}).value;
-    const t = lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
-    el.textContent = kind === 'out' ? 'إجمالي الفاتورة: ' + money(t) : '';
+    if (kind !== 'out') { el.textContent = ''; return; }
+    const sub = vSub(), d = vDisc(), t = vTotal();
+    el.textContent = d > 0
+      ? 'قبل الخصم ' + money(sub) + ' — الخصم ' + money(d) + ' — الإجمالي ' + money(t)
+      : 'إجمالي الفاتورة: ' + money(t);
   }
+  function syncDisc(from) {
+    const sub = vSub();
+    const pctEl = document.getElementById('v-discpct'), amtEl = document.getElementById('v-disc');
+    if (!pctEl || !amtEl) return;
+    if (from === 'pct') {
+      const p = Math.max(0, Math.min(100, Number(pctEl.value || 0)));
+      amtEl.value = (Math.round(sub * p) / 100).toFixed(2);
+    } else {
+      const a = Math.max(0, Number(amtEl.value || 0));
+      pctEl.value = sub > 0 ? (Math.round(a / sub * 10000) / 100).toString() : '0';
+    }
+    paintTotal();
+  }
+  ['v-discpct', 'v-disc'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => syncDisc(id === 'v-discpct' ? 'pct' : 'amt'));
+  });
   tb.addEventListener('input', e => {
     const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.f) return;
     const i = +tr.dataset.i, f = e.target.dataset.f;
@@ -598,8 +635,10 @@ async function stockVoucher(view) {
                    discount_pct: 0, discount_value: 0 };
         });
         const noteTxt = (document.getElementById('v-note') || {}).value || '';
+        const sub0 = vSub(), disc0 = vDisc(), pct0 = Number((document.getElementById('v-discpct') || {}).value || 0);
         const res = await rpc('api_save_invoice', { p: { kind: 'invoice', customer_id: pc.id, invoice_date: date,
-          salesman: S.staff.name, notes: noteTxt, from_stock: 'true', lines: invLines } });
+          salesman: S.staff.name, notes: noteTxt, from_stock: 'true',
+          discount: disc0, discount_pct: disc0 > 0 ? pct0 : 0, lines: invLines } });
         if (!res || !res.ok) { err('الحفظ فشل'); btn.disabled = false; return; }
         /* print both copies right here: the warehouse account needs no invoices permission for this */
         const pLines = invLines.map(l => ({
@@ -607,7 +646,7 @@ async function stockVoucher(view) {
           discount_pct: 0, discount_value: 0, line_total: Math.round(l.qty * l.price * 100) / 100
         }));
         const pInv = { id: res.id, number: res.number, kind: 'invoice', invoice_date: date, total: res.total,
-          subtotal: res.total, discount: 0, tax: 0, paid: 0, salesman: S.staff.name, notes: noteTxt, status: 'active',
+          subtotal: sub0, discount: disc0, discount_pct: disc0 > 0 ? pct0 : 0, tax: 0, paid: 0, salesman: S.staff.name, notes: noteTxt, status: 'active',
           customer_name: pc.name, shop_name: pc.shop_name || '', customer_phone: pc.phone || '' };
         const pCust = { name: pc.name, shop_name: pc.shop_name || '', phone: pc.phone || '', address: pc.address || '',
           code: pc.code || pc.legacy_code || '' };
