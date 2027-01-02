@@ -496,11 +496,12 @@ async function stockVoucher(view) {
     ${customerPickerHTML('vck', 'الجهة / العميل')}
     <div class="field"><label>ملاحظات (تظهر على الإذن)</label><input class="inp" id="v-note" value="${esc(S.app._v_note || '')}"></div>
     <div class="tbl-wrap"><table class="lines" id="vl"><thead>
-      <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%" class="n">الكمية</th><th style="width:14%">النوع</th><th style="width:34px"></th></tr>
+      <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:11%" class="n">الكمية</th><th style="width:15%" class="n">السعر</th><th style="width:13%">النوع</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
     <div class="row" style="gap:8px;margin-top:8px">
       <button class="btn ghost sm" id="v-add">+ سطر</button>
       <button class="btn sm" id="v-scan">📷 مسح الكود بالكاميرا</button>
+      <span class="tiny muted" id="v-total" style="align-self:center"></span>
     </div>
     <button class="btn wide" id="v-save" style="margin-top:12px">حفظ وطباعة إذن منصرف</button>
   </div>`;
@@ -508,13 +509,15 @@ async function stockVoucher(view) {
   const kindSel = document.getElementById('v-kind');
   const syncKind = () => {
     const lab = KL[kindSel.value] || 'حركة';
-    const t = document.getElementById('v-title'); if (t) t.textContent = 'إذن ' + lab;
-    const b = document.getElementById('v-save'); if (b) b.textContent = 'حفظ وطباعة إذن ' + lab;
+    const t = document.getElementById('v-title');
+    if (t) t.textContent = kindSel.value === 'out' ? 'إذن صرف — فاتورة' : 'إذن ' + lab;
+    const b = document.getElementById('v-save');
+    if (b) b.textContent = kindSel.value === 'out' ? 'حفظ وطباعة فاتورة' : 'حفظ وطباعة إذن ' + lab;
+    if (typeof paintTotal === 'function') paintTotal();
   };
   kindSel.onchange = syncKind;
-  syncKind();
   const gradeSel = document.getElementById('v-grade');
-  const lines = [{ code: '', name: '', qty: 1, grade: gradeSel ? gradeSel.value : 'سري' }];
+  const lines = [{ code: '', name: '', qty: 1, price: '', grade: gradeSel ? gradeSel.value : 'سري' }];
   const tb = view.querySelector('#vl tbody');
   if (gradeSel) gradeSel.onchange = () => {
     S.app._v_grade = gradeSel.value;
@@ -527,15 +530,29 @@ async function stockVoucher(view) {
       <td class="n"><input data-f="code" value="${esc(l.code)}" list="vitems"></td>
       <td><input data-f="name" value="${esc(l.name)}"></td>
       <td class="n"><input data-f="qty" inputmode="decimal" value="${l.qty}"></td>
+      <td class="n"><input data-f="price" inputmode="decimal" value="${l.price == null ? '' : l.price}" placeholder="السعر"></td>
       <td><select data-f="grade">${['سري', 'ديفو', 'كسر'].map(g => `<option ${l.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></td>
       <td><button class="del" data-del="${i}">×</button></td></tr>`).join('') +
-      `<tr><td colspan="5"><datalist id="vitems">${items.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</datalist></td></tr>`;
+      `<tr><td colspan="6"><datalist id="vitems">${items.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</datalist></td></tr>`;
+    paintTotal();
   };
+  function paintTotal() {
+    const el = document.getElementById('v-total'); if (!el) return;
+    const kind = (document.getElementById('v-kind') || {}).value;
+    const t = lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
+    el.textContent = kind === 'out' ? 'إجمالي الفاتورة: ' + money(t) : '';
+  }
   tb.addEventListener('input', e => {
     const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.f) return;
     const i = +tr.dataset.i, f = e.target.dataset.f;
     lines[i][f] = e.target.value;
-    if (f === 'code' && map[e.target.value.trim()]) { lines[i].name = map[e.target.value.trim()].name; draw(); }
+    if (f === 'code' && map[e.target.value.trim()]) {
+      const it = map[e.target.value.trim()];
+      lines[i].name = it.name + (it.colour ? ' — ' + it.colour : '');
+      if (lines[i].price === '' || lines[i].price == null) lines[i].price = it.wholesale_price || '';
+      draw();
+    }
+    if (f === 'price' || f === 'qty') paintTotal();
   });
   tb.addEventListener('change', e => {
     const tr = e.target.closest('tr'); if (!tr || e.target.dataset.f !== 'grade') return;
@@ -544,14 +561,14 @@ async function stockVoucher(view) {
   tb.addEventListener('click', e => { const d = e.target.dataset.del; if (d != null) { lines.splice(+d, 1); if (!lines.length) lines.push({ code: '', name: '', qty: 1, grade: (gradeSel ? gradeSel.value : 'سري') }); draw(); } });
   const vpick = bindCustomerPicker({ prefix: 'vck' });
   const party = () => (vpick.current() ? vpick.current().name : '');
-  document.getElementById('v-add').onclick = () => { lines.push({ code: '', name: '', qty: 1, grade: 'سري' }); draw(); };
+  document.getElementById('v-add').onclick = () => { lines.push({ code: '', name: '', qty: 1, price: '', grade: 'سري' }); draw(); };
   document.getElementById('v-scan').onclick = () => qrScanModal(code => {
     const c = String(code || '').trim();
     const it = map[c] || (items || []).find(x => String(x.code).trim() === c);
     if (!it) { bad('الكود ' + c + ' مش موجود في الأصناف — امسح ملصق تاني أو أضف الصنف الأول'); return; }
     let idx = lines.findIndex(l => !l.code);
-    if (idx < 0) { lines.push({ code: '', name: '', qty: 1, grade: (gradeSel ? gradeSel.value : 'سري') }); idx = lines.length - 1; }
-    lines[idx] = { code: it.code, name: it.name + (it.colour ? ' — ' + it.colour : ''), qty: lines[idx].qty || 1, grade: lines[idx].grade || 'سري' };
+    if (idx < 0) { lines.push({ code: '', name: '', qty: 1, price: '', grade: (gradeSel ? gradeSel.value : 'سري') }); idx = lines.length - 1; }
+    lines[idx] = { code: it.code, name: it.name + (it.colour ? ' — ' + it.colour : ''), qty: lines[idx].qty || 1, price: it.wholesale_price || '', grade: lines[idx].grade || 'سري' };
     draw();
     const inp = tb.querySelector('tr[data-i="' + idx + '"] input[data-f="qty"]');
     if (inp) { inp.focus(); if (inp.select) inp.select(); }
@@ -571,6 +588,23 @@ async function stockVoucher(view) {
         body.push({ item_id: it.id, qty: Number(l.qty), grade: l.grade });
       }
       const pc = vpick.current();
+      if (kind === 'out') {
+        /* a stock-out is a real invoice: prices, customer, prints like his sample */
+        if (!pc) { bad('اختر العميل الأول — الفاتورة لازم تطلع باسم عميل'); btn.disabled = false; return; }
+        const invLines = use.map(l => {
+          const it = map[l.code];
+          return { item_id: it.id, item_code: it.code, item_desc: it.name, colour: it.colour || '',
+                   qty: Number(l.qty), price: Number(l.price === '' || l.price == null ? (it.wholesale_price || 0) : l.price),
+                   discount_pct: 0, discount_value: 0 };
+        });
+        const res = await rpc('api_save_invoice', { p: { kind: 'invoice', customer_id: pc.id, invoice_date: date,
+          salesman: S.staff.name, notes: (document.getElementById('v-note') || {}).value || '', lines: invLines } });
+        if (!res || !res.ok) { err('الحفظ فشل'); btn.disabled = false; return; }
+        ok('تم إنشاء فاتورة رقم ' + res.number);
+        btn.disabled = false;
+        location.hash = '#/invoices/' + res.id + '?print=1';
+        return;
+      }
       const res = await rpc('api_stock_voucher_save', { p: {
         kind, voucher_date: date, customer_id: pc ? pc.id : '', party: party(),
         notes: document.getElementById('v-note') ? document.getElementById('v-note').value.trim() : '',
@@ -591,6 +625,7 @@ async function stockVoucher(view) {
     } catch (e) { err(e); btn.disabled = false; }
   };
   draw();
+  syncKind();
 }
 
 
