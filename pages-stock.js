@@ -337,7 +337,8 @@ function moveRowsHtml(rows, labels, cls) {
       '<td><span class="pill ' + pillCls + '">' + kindTxt + '</span></td>' +
       '<td class="tiny">' + (r.ref_type === 'transfer' ? esc((r.from_grade || '') + ' ← ' + (r.to_grade || '')) : esc(r.grade || '—')) + '</td>' +
       '<td class="n">' + nf(r.qty, 0) + '</td>' +
-      '<td class="tiny muted">' + esc(r.note || '') + '</td>' +
+      '<td class="tiny muted">' + esc(r.note || '') +
+        (r.voucher_id ? ' <a href="#/vouchers/' + r.voucher_id + '">إذن ' + esc(r.voucher_no || '') + '</a>' : '') + '</td>' +
       act + '</tr>';
   }).join('');
 }
@@ -493,6 +494,7 @@ async function stockVoucher(view) {
       <div class="field"><label>التاريخ</label><input type="text" class="inp" id="v-date" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${fmtDate(todayISO())}"></div>
     </div>
     ${customerPickerHTML('vck', 'الجهة / العميل')}
+    <div class="field"><label>ملاحظات (تظهر على الإذن)</label><input class="inp" id="v-note" value="${esc(S.app._v_note || '')}"></div>
     <div class="tbl-wrap"><table class="lines" id="vl"><thead>
       <tr><th style="width:22%">الكود</th><th>الصنف</th><th style="width:12%" class="n">الكمية</th><th style="width:14%">النوع</th><th style="width:34px"></th></tr>
     </thead><tbody></tbody></table></div>
@@ -562,29 +564,149 @@ async function stockVoucher(view) {
     try {
       const date = dISO(document.getElementById('v-date').value) || todayISO();
       const kind = document.getElementById('v-kind').value;
+      const body = [];
       for (const l of use) {
         const it = map[l.code];
         if (!it) { bad('الكود ' + l.code + ' غير موجود في الأصناف'); btn.disabled = false; return; }
-        await rpc('api_stock_move', {
-          p: { item_id: it.id, kind, qty: Number(l.qty), grade: l.grade, ref_type: 'voucher',
-               note: party(), moved_at: date + 'T' + new Date().toTimeString().slice(0, 8) }
-        });
+        body.push({ item_id: it.id, qty: Number(l.qty), grade: l.grade });
       }
-      const html = voucherHTML({
+      const pc = vpick.current();
+      const res = await rpc('api_stock_voucher_save', { p: {
+        kind, voucher_date: date, customer_id: pc ? pc.id : '', party: party(),
+        notes: document.getElementById('v-note') ? document.getElementById('v-note').value.trim() : '',
+        lines: body
+      } });
+      if (!res || !res.ok) { err('الحفظ فشل' + (res && res.error === 'no_lines' ? ' — مفيش أصناف' : '')); btn.disabled = false; return; }
+      printDocs([voucherHTML({
         title: kind === 'in' ? 'إذن وارد' : kind === 'return' ? 'إذن مرتجع' : 'إذن صرف',
-        number: '', party: party(), date,
+        number: res.number, party: res.party || party(), date,
         kindLabel: kind === 'in' ? 'وارد' : kind === 'return' ? 'مرتجع' : 'منصرف',
         staff: S.staff.name,
         lines: use.map(l => ({ item_code: l.code, item_desc: l.name, grade: l.grade, qty: l.qty }))
-      });
-      printDocs([html]);
-      ok('تم حفظ إذن ' + (KL[kind] || 'حركة'));
+      })]);
+      ok('تم حفظ إذن ' + (KL[kind] || 'حركة') + ' رقم ' + res.number);
       btn.disabled = false;
-      setTimeout(() => location.hash = '#/inventory', 400);
+      setTimeout(() => location.hash = '#/vouchers/' + res.id, 500);
     } catch (e) { err(e); btn.disabled = false; }
   };
   draw();
 }
+
+
+/* ---------------- warehouse vouchers list + view (they show up in الفواتير) ---------------- */
+const VKIND = { in: 'وارد', out: 'منصرف', return: 'مرتجع' };
+const VTITLE = { in: 'إذن وارد', out: 'إذن صرف', return: 'إذن مرتجع' };
+
+function voucherPrint(v) {
+  return voucherHTML({
+    title: VTITLE[v.kind] || 'إذن صرف', number: v.number, party: v.customer_name || v.party || '',
+    date: v.voucher_date, kindLabel: VKIND[v.kind] || '', staff: v.staff_name || '',
+    note: v.notes || '',
+    lines: (v.lines || []).map(l => ({ item_code: l.item_code, item_desc: l.item_name, colour: l.colour, grade: l.grade, qty: l.qty }))
+  });
+}
+
+async function voucherFetch(id) {
+  const h = (await sel('v_stock_voucher_list?select=*&id=eq.' + enc(id) + '&limit=1'))[0];
+  if (!h) return null;
+  h.lines = await selAll('v_stock_voucher_lines?select=*&voucher_id=eq.' + enc(id) + '&order=item_code.asc').catch(() => []);
+  return h;
+}
+
+async function printVoucherId(id) {
+  const v = await voucherFetch(id);
+  if (!v) { bad('الإذن مش موجود'); return; }
+  printDocs([voucherPrint(v)]);
+}
+
+function docSwitch(active) {
+  const b = (id, label, href) => `<a class="btn sm ${active === id ? '' : 'ghost'}" href="${href}">${label}</a>`;
+  return `<div class="row no-print" style="margin-bottom:8px;gap:6px">
+    ${b('invoices', 'الفواتير', '#/invoices')}${b('returns', 'المرتجعات', '#/returns')}${b('vouchers', 'إذونات الصرف', '#/vouchers')}</div>`;
+}
+
+async function voucherListPage(view) {
+  const q = S.app._q_vch || '';
+  let path = 'v_stock_voucher_list?select=*&order=created_at.desc';
+  if (q) path += `&or=(number.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,customer_phone.ilike.*${enc(q)}*)`;
+  const rows = q ? await sel(path + '&limit=50') : await selAll(path);
+  view.innerHTML = `
+  <div class="page-title">إذونات الصرف
+    <div class="sp">${can('inventory.move') ? '<a class="btn" href="#/inventory/new" id="vch-open">+ إذن صرف</a>' : ''}</div>
+  </div>
+  ${docSwitch('vouchers')}
+  <div class="row no-print" style="margin-bottom:8px"><button class="btn sm" id="pr-vch">طباعة القائمة</button></div>
+  ${taHTML('ta-vch', 'ta-vch-res', 'ابحث برقم الإذن أو اسم العميل أو التليفون', q)}
+  <div id="vch-list"><div class="card" style="padding:0;overflow:hidden">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>رقم</th><th>العميل</th><th>التاريخ</th><th>الحركة</th><th class="n">القطع</th><th></th></tr>
+      ${(rows || []).map(r => `<tr>
+        <td><a href="#/vouchers/${r.id}"><b>${esc(r.number)}</b></a></td>
+        <td>${esc(r.customer_name || '—')}<div class="tiny muted">${esc(r.shop_name || '')}</div></td>
+        <td class="tiny">${fmtDate(r.voucher_date)}</td>
+        <td class="tiny">${VKIND[r.kind] || r.kind}</td>
+        <td class="n">${nf(r.qty_total, 0)}</td>
+        <td class="row" style="gap:4px;white-space:nowrap">
+          <button class="btn sm ghost" data-vprint="${r.id}">طباعة</button>
+          <a class="btn sm ghost" href="#/vouchers/${r.id}">فتح</a></td></tr>`).join('') ||
+        '<tr><td colspan="6"><div class="empty">لا يوجد سجل</div></td></tr>'}
+    </table></div>
+  </div></div>`;
+  bindTA(taVouchers());
+  const ob = document.getElementById('vch-open');
+  if (ob) ob.onclick = () => { S.app._v_kind = 'out'; };
+  view.querySelectorAll('[data-vprint]').forEach(b => b.onclick = () => printVoucherId(b.dataset.vprint));
+  const pl = document.getElementById('pr-vch');
+  if (pl) pl.onclick = () => printDocs([docHTML({
+    title: 'إذونات الصرف', subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
+    head: ['رقم', 'العميل', 'التاريخ', 'الحركة', 'القطع'],
+    align: ['', 'd', '', '', 'n'],
+    rows: (rows || []).map(r => [esc(r.number), esc(r.customer_name || ''), fmtDate(r.voucher_date), VKIND[r.kind] || '', nf(r.qty_total, 0)]),
+    foot: ['', 'الإجمالي', '', '', nf((rows || []).reduce((a, r) => a + Number(r.qty_total || 0), 0), 0)]
+  })]);
+}
+
+async function voucherView(view, id) {
+  const v = await voucherFetch(id);
+  if (!v) { view.innerHTML = '<div class="empty">الإذن غير موجود</div>'; return; }
+  view.innerHTML = `
+  <div class="page-title">${VTITLE[v.kind] || 'إذن'} رقم ${esc(v.number)}
+    <div class="sp"><a class="btn ghost" href="#/vouchers">رجوع</a></div>
+  </div>
+  ${docSwitch('vouchers')}
+  <div class="card">
+    <div class="grid g3">
+      <div class="field"><label>الجهة / العميل</label><div><b>${esc(v.customer_name || v.party || '—')}</b></div></div>
+      <div class="field"><label>التاريخ</label><div>${fmtDate(v.voucher_date)}</div></div>
+      <div class="field"><label>نوع الحركة</label><div>${VKIND[v.kind] || esc(v.kind)}</div></div>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>الكود</th><th>الصنف</th><th>النوع</th><th class="n">الكمية</th></tr>
+      ${(v.lines || []).map(l => `<tr><td>${esc(l.item_code || '')}</td>
+        <td>${esc(l.item_name || '')}${l.colour ? ' <span class="tiny muted">' + esc(l.colour) + '</span>' : ''}</td>
+        <td class="tiny">${esc(l.grade || '')}</td><td class="n">${nf(l.qty, 0)}</td></tr>`).join('')}
+      <tr><td colspan="3"><b>إجمالي القطع</b></td><td class="n"><b>${nf(v.qty_total, 0)}</b></td></tr>
+    </table></div>
+    <div class="row no-print" style="margin-top:10px;gap:8px">
+      <button class="btn" id="vv-print">طباعة الإذن</button>
+      ${can('inventory.move') ? '<button class="btn ghost" id="vv-del" style="color:#c0392b">حذف الإذن</button>' : ''}
+    </div>
+    <div class="tiny muted" style="margin-top:8px">المسؤول: ${esc(v.staff_name || '')}${v.notes ? ' — ' + esc(v.notes) : ''}</div>
+  </div>`;
+  document.getElementById('vv-print').onclick = () => printDocs([voucherPrint(v)]);
+  const del = document.getElementById('vv-del');
+  if (del) del.onclick = () => confirmBox('حذف إذن ' + (VKIND[v.kind] || '') + ' رقم ' + v.number,
+    'هتحذف الإذن بكل سطوره (' + nf(v.qty_total, 0) + ' قطعة) وترجع الكميات للمخزون.',
+    async () => {
+      try {
+        const res = await rpc('api_stock_voucher_delete', { p_id: v.id });
+        if (!res || !res.ok) { err('الحذف فشل'); return; }
+        ok('تم حذف الإذن ' + res.number); location.hash = '#/vouchers';
+      } catch (e) { err(e); }
+    }, 'احذف');
+}
+
+PAGES.vouchers = (view, id) => (id ? voucherView(view, id) : voucherListPage(view));
 
 /* ---------------- orders ---------------- */
 PAGES.orders = (view, id) => (id === 'new' ? orderForm(view, null) : (id ? orderView(view, id) : ordersList(view)));
