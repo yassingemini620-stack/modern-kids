@@ -194,7 +194,7 @@ async function invoiceListPage(view, kind) {
   view.querySelectorAll('[data-mix]').forEach(b => b.onclick = () => { S.app._invMix = b.dataset.mix; route(); });
   view.querySelectorAll('[data-vprint]').forEach(b => b.onclick = () => printVoucherId(b.dataset.vprint));
   const pi = document.getElementById('pr-inv');
-  if (pi) pi.onclick = () => printDocs([docHTML({
+  const listDoc = () => docHTML({
     title: title + (merge && mix !== 'all' ? (mix === 'vouchers' ? ' — إذونات صرف' : ' — فواتير') : ''),
     subtitle: 'تاريخ الطباعة ' + fmtDate(todayISO()),
     head: ['رقم', 'العميل', 'التاريخ', 'النوع', 'القطع', 'الإجمالي'],
@@ -204,7 +204,9 @@ async function invoiceListPage(view, kind) {
       : [esc(r.number), esc(r.customer_name || ''), fmtDate(r.invoice_date),
          r.kind === 'return' ? 'مرتجع' : 'فاتورة', nf(r.qty_total, 0), money(r.total)]),
     foot: ['', 'الإجمالي', '', '', '', money(rows.reduce((a, r) => a + (r.__t === 'vch' ? 0 : Number(r.total || 0)), 0))]
-  })]);
+  });
+  if (pi) pi.onclick = () => printDocs([listDoc()]);
+  printDocs([listDoc()], { auto: false });
 }
 PAGES.invoices = (v, id) => (id === 'new' ? invoiceEditor(v, 'invoice') : (id ? invoiceView(v, id) : invoiceListPage(v, 'invoice')));
 PAGES.returns = (v, id) => (id === 'new' ? invoiceEditor(v, 'return') : (id ? invoiceView(v, id) : invoiceListPage(v, 'return')));
@@ -663,6 +665,8 @@ async function invoiceView(view, id) {
     return invoicePairHTML(inv, lines, cust, { prevBalance: prev, lastMove, });
   };
   document.getElementById('p-both').onclick = async () => printDocs([await bothHTML()]);
+  /* pre-render both copies so Ctrl+P / the browser menu prints the invoice, not a blank sheet */
+  (async () => { try { printDocs([await bothHTML()], { auto: false }); } catch (e) { } })();
   if (((S.route && S.route.query) || {}).print === '1') {
     setTimeout(() => { try { document.getElementById('p-both').click(); } catch (e) { } }, 600);
   }
