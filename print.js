@@ -243,7 +243,7 @@ function invoiceHTML(inv, lines, cust, o) {
     <div class="pk-tot">
       ${row('إجمالي عدد القطع', nf(qty, 3))}
       ${disc > 0 ? row('الاجمالى قبل الخصم', nf(sub, 3)) : ''}
-      ${disc > 0 ? row('خصم' + (dpct ? ' (' + nf(dpct, 0) + '%)' : ''), nf(disc, 3)) : ''}
+      ${disc > 0 ? row('خصم' + (dpct ? ' <span dir="ltr" style="unicode-bidi:isolate">(' + nf(dpct, 0) + '%)</span>' : ''), nf(disc, 3)) : ''}
       <div class="r big"><span class="lbl">إجمالي الفاتورة :</span><span class="num">${nf(total, 3)}</span><span class="words">(${words})</span></div>
       <div class="r plain"><span class="lbl">تاريخ آخر حركة:</span><span class="num">${o.lastMove ? fmtDate(o.lastMove) : '—'}</span></div>
       ${o.withBalance ? row('الرصيد السابق', balCell(o.prevBalance)) : ''}
