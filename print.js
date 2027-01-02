@@ -244,8 +244,10 @@ function invoiceHTML(inv, lines, cust, o) {
       <td class="n">${nf(val)}</td></tr>`;
   }).join('');
 
+  /* his sample: «الخصم» spans two sub-columns, قيمة then % */
   const head = isOwner
-    ? `<tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر قبل الخصم</th><th>الخصم</th><th>%</th><th>السعر بعد الخصم</th><th>القيمة</th></tr>`
+    ? `<tr><th rowspan="2">الكود</th><th rowspan="2">الصنف</th><th rowspan="2">الكمية</th><th rowspan="2">السعر قبل الخصم</th><th colspan="2">الخصم</th><th rowspan="2">السعر بعد الخصم</th><th rowspan="2">القيمة</th></tr>
+       <tr><th>قيمة</th><th>%</th></tr>`
     : `<tr><th>الكود</th><th>اسم الصنف</th><th>الكمية</th><th>السعر</th><th>القيمة</th></tr>`;
 
   const clock = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
