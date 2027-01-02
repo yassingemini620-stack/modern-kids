@@ -249,7 +249,8 @@ function invoiceHTML(inv, lines, cust, o) {
       ${trow('إجمالي عدد القطع', nf(qty, 3))}
       ${disc > 0 ? trow('الاجمالى قبل الخصم', nf(sub, 3)) : ''}
       ${disc > 0 ? trow('خصم' + (dpct ? ' <span dir="ltr" style="unicode-bidi:isolate">(' + nf(dpct, 0) + '%)</span>' : ''), nf(disc, 3)) : trow('', '')}
-      ${trow('إجمالي الفاتورة', nf(total, 3), '(' + words + ')', o.lastMove ? 'تاريخ آخر حركة: ' + fmtDate(o.lastMove) : '')}
+      ${trow('إجمالي الفاتورة', nf(total, 3), '(' + words + ')')}
+      ${o.lastMove ? `<div class="r"><span class="rt">تاريخ آخر حركة: ${fmtDate(o.lastMove)}</span></div>` : ''}
       ${o.withBalance ? trow('الرصيد السابق', balCell(o.prevBalance)) : ''}
       ${o.withBalance ? trow('الرصيد الحالي', balCell(Number(o.prevBalance || 0) + total)) : ''}
     </div>
