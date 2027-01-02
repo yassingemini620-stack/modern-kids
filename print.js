@@ -351,13 +351,34 @@ const LABEL_CSS = `
 
 function printDocs(htmls, opts) {
   const area = document.getElementById('print-area');
+  if (!area) return;
   const page = opts && opts.page
     ? `<style>@media print{html,body{margin:0!important;padding:0!important}@page{size:${opts.page};margin:0!important}}</style>`
     : '';
-  area.innerHTML = page + `<style>${PRINT_CSS}${PAIR_CSS}${LABEL_CSS}</style>` + htmls.join('');
-  setTimeout(() => { window.print(); }, 60);
+  const html = page + `<style>${PRINT_CSS}${PAIR_CSS}${LABEL_CSS}</style>` + htmls.join('');
+  try { S.app._printHTML = html; } catch (e) { }
+  area.innerHTML = html;
+  if (!(opts && opts.auto === false)) setTimeout(() => { window.print(); }, 60);
 }
-window.addEventListener('afterprint', () => { document.getElementById('print-area').innerHTML = ''; });
+/* printing must never hand back a blank sheet: the browser's own print command
+   (Ctrl+P, the browser menu, iOS share > print) has to find the document already here */
+window.addEventListener('beforeprint', () => {
+  const area = document.getElementById('print-area');
+  if (!area) return;
+  if (area.innerHTML.trim()) return;
+  let html = '';
+  try { html = S.app._printHTML || ''; } catch (e) { }
+  if (!html) {
+    const v = document.getElementById('view');
+    if (v && v.innerHTML.trim()) html = `<style>${PRINT_CSS}</style><div class="pk pk-page">${v.innerHTML}</div>`;
+  }
+  if (html) area.innerHTML = html;
+});
+window.addEventListener('afterprint', () => {
+  const area = document.getElementById('print-area');
+  if (area) area.innerHTML = '';
+  /* keep S.app._printHTML so a second print from the same page is not blank */
+});
 
 /* generic A4 report document */
 function docHTML(o) {
