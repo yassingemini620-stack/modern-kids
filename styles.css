@@ -172,7 +172,7 @@ table.tbl tr.tot td{font-weight:800;background:#fbfdfe}
 /* ---------- print ---------- */
 .print-area{display:none}
 @media print{
-  body{background:#fff;padding:0;margin:0}
+  html,body{background:#fff!important;padding:0;margin:0}
   .topbar,.nav,.wrap,.toast,.modal-back{display:none!important}
   .print-area{display:block!important}
   .no-print{display:none!important}
