@@ -511,6 +511,7 @@ const ROUTES = [
   { id: 'dashboard', label: 'الرئيسية', icon: '🏠', perm: 'dashboard.view' },
   { id: 'invoices', label: 'الفواتير', icon: '🧾', perm: 'invoices.view' },
   { id: 'returns', label: 'المرتجعات', icon: '↩️', perm: 'returns.view' },
+  { id: 'vouchers', label: 'إذونات الصرف', icon: '📤', perm: 'invoices.view', hidden: true },
   { id: 'payments', label: 'التحصيلات', icon: '💰', perm: 'payments.view' },
   { id: 'customers', label: 'العملاء', icon: '👥', perm: 'customers.view' },
   { id: 'items', label: 'الأصناف', icon: '📦', perm: 'items.view' },
@@ -526,7 +527,7 @@ function visibleRoutes() {
   return ROUTES.filter(r => can(r.perm) || (r.id === 'reports' && canAny('reports.sales', 'reports.customers', 'reports.inventory', 'reports.profit')));
 }
 function renderShell() {
-  const nav = visibleRoutes().map(r =>
+  const nav = visibleRoutes().filter(r => !r.hidden).map(r =>
     `<a href="#/${r.id}" data-nav="${r.id}"><span class="ico">${r.icon}</span><span>${r.label}</span></a>`).join('');
   document.getElementById('root').innerHTML = `
   <div class="topbar">
