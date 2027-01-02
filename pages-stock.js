@@ -581,6 +581,7 @@ async function stockVoucher(view) {
         title: kind === 'in' ? 'إذن وارد' : kind === 'return' ? 'إذن مرتجع' : 'إذن صرف',
         number: res.number, party: res.party || party(), date,
         kindLabel: kind === 'in' ? 'وارد' : kind === 'return' ? 'مرتجع' : 'منصرف',
+        note: (document.getElementById('v-note') || {}).value || '',
         staff: S.staff.name,
         lines: use.map(l => ({ item_code: l.code, item_desc: l.name, grade: l.grade, qty: l.qty }))
       })]);
