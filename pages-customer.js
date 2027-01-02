@@ -6,11 +6,12 @@ const PAY_METHOD = { cash: 'نقدي', cheque: 'شيك', transfer: 'تحويل',
 async function customerView(view, id) {
   const c = (await sel('v_customer_balances', 'select=*&id=eq.' + enc(id)))[0];
   if (!c) { view.innerHTML = '<div class="empty">العميل غير موجود</div>'; return; }
-  const [invs, pays, ords, preps] = await Promise.all([
+  const [invs, pays, ords, preps, vchs] = await Promise.all([
     selAll('v_invoice_list?select=*&customer_id=eq.' + enc(id) + '&order=invoice_date.asc').catch(() => []),
     selAll('v_payments_list?select=*&customer_id=eq.' + enc(id) + '&order=pay_date.asc').catch(() => []),
     selAll('v_orders_list?select=*&customer_id=eq.' + enc(id) + '&order=order_date.asc').catch(() => []),
-    selAll('v_prep_list?select=*&customer_id=eq.' + enc(id) + '&order=at.desc').catch(() => [])
+    selAll('v_prep_list?select=*&customer_id=eq.' + enc(id) + '&order=at.desc').catch(() => []),
+    selAll('v_stock_voucher_list?select=*&customer_id=eq.' + enc(id) + '&order=voucher_date.asc').catch(() => [])
   ]);
 
   /* ---------- one chronological history ---------- */
@@ -60,7 +61,16 @@ async function customerView(view, id) {
       sub: [p.codes, nf(p.qty, 0) + ' قطعة', p.note].filter(Boolean).join(' — '), link: ''
     });
   });
-  const kOrder = { opening: 0, invoice: 1, return: 2, payment: 3, order: 4, prep: 5 };
+  (vchs || []).forEach(v => {
+    H.push({
+      d: v.voucher_date, k: 'voucher',
+      lbl: (v.kind === 'in' ? 'إذن وارد ' : v.kind === 'return' ? 'إذن مرتجع ' : 'إذن صرف ') + (v.number || ''),
+      dr: 0, cr: 0, st: '',
+      sub: nf(v.qty_total, 0) + ' قطعة — بضاعة خرجت من المخزن',
+      link: '#/vouchers/' + v.id
+    });
+  });
+  const kOrder = { opening: 0, invoice: 1, return: 2, payment: 3, order: 4, prep: 5, voucher: 6 };
   H.sort((a, b) => String(a.d || '').localeCompare(String(b.d || '')) || (kOrder[a.k] - kOrder[b.k]));
   let run = 0;
   H.forEach(r => { run += Number(r.dr || 0) - Number(r.cr || 0); r.bal = run; });
@@ -73,7 +83,7 @@ async function customerView(view, id) {
   const first = H.length ? (H[0].d || '') : '';
   const last = H.length ? (H[H.length - 1].d || '') : '';
 
-  const typeLabel = k => ({ opening: 'رصيد افتتاحي', invoice: 'فاتورة', return: 'مرتجع', payment: 'تحصيل', order: 'طلب', prep: 'تحضير' }[k] || '');
+  const typeLabel = k => ({ opening: 'رصيد افتتاحي', invoice: 'فاتورة', return: 'مرتجع', payment: 'تحصيل', order: 'طلب', prep: 'تحضير', voucher: 'إذن مخزن' }[k] || '');
   const stPill = (r) => {
     if (!r.st) return '';
     const bad = /ملغاة|مرتجع|ملغي/.test(r.st);
