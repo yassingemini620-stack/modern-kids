@@ -26,6 +26,16 @@ function taInvoices(kind) {
   };
 }
 
+function taVouchers() {
+  return {
+    inputId: 'ta-vch', resId: 'ta-vch-res', listId: 'vch-list',
+    fetch: q => sel(`v_stock_voucher_list?select=*&order=created_at.desc&limit=15&or=(number.ilike.*${enc(q)}*,customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,customer_phone.ilike.*${enc(q)}*)`),
+    row: r => `<div class="ta-main"><b>إذن ${esc(r.number)}</b> — ${esc(r.customer_name || '—')}
+      <div class="tiny muted">${fmtDate(r.voucher_date)} • ${({ in: 'وارد', out: 'منصرف', return: 'مرتجع' }[r.kind] || '')} • ${nf(r.qty_total, 0)} قطعة</div></div>`,
+    pick: (r, x) => { x.hide(); location.hash = '#/vouchers/' + r.id; }
+  };
+}
+
 TA.payments = {
   inputId: 'ta-pay', resId: 'ta-pay-res', listId: 'pay-list',
   fetch: q => sel(`v_payments_list?select=*&order=created_at.desc&limit=15&or=(customer_name.ilike.*${enc(q)}*,shop_name.ilike.*${enc(q)}*,phone.ilike.*${enc(q)}*,cheque_no.ilike.*${enc(q)}*)`),
